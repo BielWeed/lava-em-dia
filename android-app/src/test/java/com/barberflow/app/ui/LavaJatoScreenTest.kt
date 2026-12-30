@@ -128,6 +128,19 @@ class LavaJatoScreenTest : ShellHarness() {
         assertEquals(setOf("HATCH" to 7000L, "SUV" to 9000L), saved.map { it.carSize to it.priceCents }.toSet())
     }
 
+    @Test fun `horarios lembrados depois de apagar tudo nao ficam em branco`() {
+        shop(bays = 1)
+        val app = launch(tab(MainTab.BARBEARIA))
+        app.click("Dias e horários")
+        app.shows("Salvar jornada")
+        app.click("Hoje")
+        kotlin.concurrent.thread { db.clearAllTables() }
+        eventually(0) { db.dao().allProfessionals().size }
+        app.click("Lava-jato")
+        app.shows("Dias e horários", "Salvar jornada")
+        eventually(listOf(bayId(1))) { db.dao().allProfessionals().filter { it.active }.map { it.id } }
+    }
+
     @Test fun `vagas e ordem de chegada mudam com um toque`() {
         shop(bays = 1)
         val app = launch(tab(MainTab.BARBEARIA))

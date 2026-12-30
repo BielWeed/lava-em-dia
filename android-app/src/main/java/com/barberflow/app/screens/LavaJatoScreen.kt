@@ -76,6 +76,7 @@ import com.barberflow.app.ui.finishDespiteRotation
 import com.barberflow.app.ui.updateScreenAfterSave
 import java.time.Instant
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.CancellationException
 import com.barberflow.app.ui.shell.BarbeariaSection
 import com.barberflow.app.ui.shell.ScreenColumn
 import com.barberflow.app.ui.shell.SubHeader
@@ -192,14 +193,14 @@ private fun MainPage(db: AppDatabase, data: AppData, host: ScreenHost, cards: Li
                         if (count == 1) "O robô marca 1 carro por vez." else "O robô marca até $count carros ao mesmo tempo."
                     }
                 }
-                StepButton("−", "Diminuir", !host.busy && bays > 1) { change(bays - 1) }
+                StepButton("−", "Diminuir", !host.busy && data.professionalsLoaded && bays > 1) { change(bays - 1) }
                 Text(
                     "$bays",
                     style = MaterialTheme.typography.titleLarge,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.widthIn(min = 28.dp).semantics { liveRegion = LiveRegionMode.Polite },
                 )
-                StepButton("+", "Aumentar", !host.busy && bays < MAX_BAYS) { change(bays + 1) }
+                StepButton("+", "Aumentar", !host.busy && data.professionalsLoaded && bays < MAX_BAYS) { change(bays + 1) }
             }
             Line()
             OpenRow("Dias e horários", formatWorkingHoursSummary(bayId(1), data.workingHours), enabled = !host.busy) {
@@ -235,17 +236,31 @@ private fun MainPage(db: AppDatabase, data: AppData, host: ScreenHost, cards: Li
 
 @Composable
 private fun HoursPage(db: AppDatabase, data: AppData, host: ScreenHost, back: () -> Unit) {
-    var dirty by remember { mutableStateOf(false) }
+    // Guardado ao girar: até o painel montar de novo, Voltar ainda precisa perguntar.
+    var dirty by rememberSaveable { mutableStateOf(false) }
     var asking by rememberSaveable { mutableStateOf(false) }
     val leave: () -> Unit = { if (dirty) { asking = true } else { back() } }
     BackHandler(enabled = !host.busy) { leave() }
+    val bays = data.professionals.filter { it.id == bayId(1) }
+    // "Apagar todos os dados" com esta página lembrada: sem a primeira vaga não haveria o que mostrar.
+    LaunchedEffect(data.professionalsLoaded, bays.isEmpty()) {
+        if (data.professionalsLoaded && bays.isEmpty()) {
+            dirty = false
+            try {
+                PatioStore(db).ensureFirstBay()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                back()
+            }
+        }
+    }
     Column(Modifier.fillMaxSize()) {
         SubHeader(title = "Dias e horários", onBack = leave, backEnabled = !host.busy)
         ScreenColumn {
             // As vagas são iguais: o painel edita a primeira, e a gravação copia para as outras.
             // Só monta com a vaga já lida do banco: montado antes (tela girada), ele trocava a vaga no mesmo quadro em que os
             // horários chegavam, concluía que o horário em edição tinha sumido e apagava o rascunho e a pergunta aberta.
-            val bays = data.professionals.filter { it.id == bayId(1) }
             if (bays.isNotEmpty()) {
                 TeamSchedulePanel(
                     db = db,

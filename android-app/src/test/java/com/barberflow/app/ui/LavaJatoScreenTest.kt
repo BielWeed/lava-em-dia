@@ -7,11 +7,14 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.AnnotatedString
+import com.barberflow.app.agenda.Round
+import com.barberflow.app.agenda.RoundSettings
 import com.barberflow.app.agenda.agendaNowEpochMs
 import com.barberflow.app.conversation.CarSize
 import com.barberflow.app.conversation.bayId
 import com.barberflow.app.data.AppointmentEntity
 import com.barberflow.app.data.ClientEntity
+import com.barberflow.app.data.LocalConversationSettings
 import com.barberflow.app.data.PatioStore
 import com.barberflow.app.data.SizePrice
 import com.barberflow.app.data.WorkingHoursEntity
@@ -246,6 +249,89 @@ class LavaJatoScreenTest : ShellHarness() {
         app.shows("HB20 branco", "Gol prata", "Livre")
         assertTrue(texts(app).none { it.contains("Vaga ") })
         photo("agenda")
+    }
+
+    private fun roundsOn(deliveryCars: Int = 1) = runBlocking {
+        LocalConversationSettings(db).saveRounds(
+            RoundSettings(
+                enabled = true, pickups = listOf(Round(480, 1)), deliveries = listOf(Round(1020, deliveryCars)), stopWashing = true, priceCents = 1500,
+                days = (1..6).toSet(),
+            ),
+        )
+    }
+
+    private fun bookedWithRounds() = AppointmentEntity(
+        "a", "marcos", bayId(1), runBlocking { db.dao().activeServices().first { it.carSize == "HATCH" }.id }, at("09:00"), at("10:00"), "CONFIRMED", 7000,
+        car = "HB20 branco", pickupAtEpochMs = at("08:00"), deliveryAtEpochMs = at("17:00"), roundMinutes = 60, transportFeeCents = 3000,
+        address = "Rua das Flores, 123, Centro",
+    )
+
+    @Test fun `liga a busca e a entrega e o banco guarda`() {
+        shop(bays = 1)
+        val app = launch(tab(MainTab.BARBEARIA))
+        app.shows("Busca e entrega", "Desligado")
+        app.tap("Busca e entrega")
+        app.shows("Buscar o carro", "Entregar o carro", "Tempo para ir e voltar")
+        fun switch(label: String) {
+            app.node { it.config.contains(SemanticsProperties.ToggleableState) && it.says(label) }.config[SemanticsActions.OnClick].action!!.invoke()
+            settle()
+        }
+        switch("Buscar o carro")
+        switch("Entregar o carro")
+        app.shows("08:00", "17:00", "Grátis")
+        app.tap("Mais carros às 08:00")
+        photo("busca-ajustes")
+        app.click("Salvar")
+        eventually(listOf(Round(480, 2)) to listOf(Round(1020, 1))) { RoundSettings.decode(db.dao().conversationPreferences()?.transport).let { it.pickups to it.deliveries } }
+        app.shows("Busco às 08:00 · entrego às 17:00")
+    }
+
+    @Test fun `marca a mao com busca e entrega e endereco`() {
+        shop(bays = 1)
+        roundsOn()
+        clockAt("06:30")
+        val app = launch(AppNavigationState(Destination.NovoAgendamento(date = day.toString()), MainTab.AGENDA))
+        app.click("Marcos")
+        app.type("Modelo e cor", "HB20 branco")
+        app.node { it.config.contains(SemanticsActions.OnClick) && it.walk().any { c -> c.config.getOrNull(SemanticsProperties.Text).orEmpty().any { t -> t.text.startsWith("Lavagem completa") } } }
+            .config[SemanticsActions.OnClick].action!!.invoke()
+        settle()
+        app.tap("09:00")
+        app.tap("Buscar e entregar")
+        app.type("Endereço", "Rua das Flores, 123, Centro")
+        photo("busca-marcar")
+        app.click("Confirmar agendamento")
+        eventually(listOf(at("08:00"), at("17:00"), 3000L, "Rua das Flores, 123, Centro")) {
+            db.dao().futureConfirmedAppointmentsWithPrefix("vaga-", at("06:30")).firstOrNull { it.clientId == "marcos" }
+                ?.let { listOf(it.pickupAtEpochMs, it.deliveryAtEpochMs, it.transportFeeCents, it.address) }
+        }
+    }
+
+    @Test fun `hoje separa quem buscar e quem entregar`() {
+        shop(bays = 1)
+        roundsOn()
+        clockAt("07:40")
+        runBlocking { db.dao().insertAppointment(bookedWithRounds()) }
+        val app = launch(tab(MainTab.HOJE))
+        app.shows("HB20 branco", "Rua das Flores, 123, Centro", "Estou indo buscar", "Mapa")
+        photo("busca-hoje")
+    }
+
+    @Test fun `o dono tira a busca sem mudar a hora da lavagem`() {
+        shop(bays = 1)
+        roundsOn()
+        clockAt("06:30")
+        runBlocking { db.dao().insertAppointment(bookedWithRounds()) }
+        val app = launch(tab(MainTab.HOJE))
+        app.tap("Rua das Flores, 123, Centro")
+        app.tap("Remarcar")
+        app.tap("09:00")
+        fun disabled() = app.node { it.config.contains(SemanticsActions.OnClick) && it.says("Confirmar novo horário") }.config.contains(SemanticsProperties.Disabled)
+        assertTrue("nada mudou ainda", disabled())
+        app.tap("Cliente leva e retira")
+        photo("busca-remarcar")
+        app.tap("Confirmar novo horário")
+        eventually(listOf(at("09:00"), 0L, 0L)) { db.dao().appointment("a")!!.let { listOf(it.startsAtEpochMs, it.pickupAtEpochMs, it.deliveryAtEpochMs) } }
     }
 
     @Test fun `primeira abertura pergunta pelo arquivo pronto`() {

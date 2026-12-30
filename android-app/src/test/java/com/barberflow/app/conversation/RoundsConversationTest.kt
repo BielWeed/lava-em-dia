@@ -149,7 +149,7 @@ class RoundsConversationTest {
             val before = transcript.length
             db.dao().saveConversationPreferences(requireNotNull(db.dao().conversationPreferences()).copy(stylePresetId = style))
             var reply = upTo("oi", "1", "hb20 branco", "lavagem completa", "2", client = client)
-            repeat(6) { if ("Confira" !in reply) reply = say(if ("endereço?" in reply) "Rua das Flores, 123, Centro" else "1", client) }
+            repeat(6) { if ("*Endereço:*" !in reply) reply = say(if ("endereço?" in reply) "Rua das Flores, 123, Centro" else "1", client) }
             has(reply, "*Busca:*", "*Entrega:*", "Rua das Flores, 123, Centro", "R$ 100")
             has(say("1", client), "chave")
             listOf("🚗", "🏠", "⏰", "🔑", "📅", "💰", "🚿").forEach { assertFalse("$style tem $it\n$transcript", it in transcript.substring(before)) }

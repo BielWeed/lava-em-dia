@@ -122,6 +122,41 @@ class RoundsConversationTest {
         println(transcript)
     }
 
+    private suspend fun untilReview(first: String): String {
+        var reply = first
+        repeat(6) {
+            if ("Confira" in reply) return reply
+            reply = say(if ("Qual é o endereço?" in reply) "Rua das Flores, 123, Centro" else "1")
+        }
+        return reply
+    }
+
+    @Test fun `eu levo o carro tira a busca e a taxa dela, e a entrega continua`() = runBlocking {
+        val days = upTo("oi", "1", "hb20 branco", "lavagem completa", "2")
+        val option = days.lines().first { "*Eu levo o carro*" in it }.first().toString()
+        val review = untilReview(say(option))
+        has(review, "⏰ *Entrega:* entre 17:00 e 18:00", "R$ 85 (lavagem R$ 70 + entrega R$ 15)")
+        hasNot(review, "*Busca:*")
+        val booked = send("1")
+        val saved = requireNotNull(db.dao().appointment(requireNotNull(booked.bookingId)))
+        assertEquals(0L, saved.pickupAtEpochMs)
+        assertTrue(saved.deliveryAtEpochMs >= saved.endsAtEpochMs)
+        assertEquals(1500L, saved.transportFeeCents)
+    }
+
+    @Test fun `formal e curto falam de busca sem emoji`() = runBlocking {
+        for ((style, client) in listOf("FORMAL" to "client", "ENXUTO" to "ana")) {
+            val before = transcript.length
+            db.dao().saveConversationPreferences(requireNotNull(db.dao().conversationPreferences()).copy(stylePresetId = style))
+            var reply = upTo("oi", "1", "hb20 branco", "lavagem completa", "2", client = client)
+            repeat(6) { if ("Confira" !in reply) reply = say(if ("endereço?" in reply) "Rua das Flores, 123, Centro" else "1", client) }
+            has(reply, "*Busca:*", "*Entrega:*", "Rua das Flores, 123, Centro", "R$ 100")
+            has(say("1", client), "chave")
+            listOf("🚗", "🏠", "⏰", "🔑", "📅", "💰", "🚿").forEach { assertFalse("$style tem $it\n$transcript", it in transcript.substring(before)) }
+        }
+        println(transcript)
+    }
+
     @Test fun `desligado a conversa e a de sempre`() = runBlocking {
         use(one.copy(enabled = false))
         val days = upTo("oi", "1", "hb20 branco", "lavagem completa")

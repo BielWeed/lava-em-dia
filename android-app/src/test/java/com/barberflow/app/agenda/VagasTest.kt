@@ -63,8 +63,8 @@ class VagasTest {
     }
 
     @Test fun `aviso de pronto e numero do whatsapp`() {
-        assertEquals("Oi, Marcos! Seu carro (HB20 branco) está pronto. Pode vir buscar! 🚗", carReadyMessage("Marcos Silva", "HB20 branco"))
-        assertEquals("Seu carro está pronto. Pode vir buscar! 🚗", carReadyMessage("", ""))
+        assertEquals("✨ Oi, Marcos! Seu carro (HB20 branco) está pronto.\n🚗 Pode vir buscar!", carReadyMessage("Marcos Silva", "HB20 branco"))
+        assertEquals("✨ Seu carro está pronto.\n🚗 Pode vir buscar!", carReadyMessage("", ""))
         assertEquals("5534999990000", whatsAppNumber("(34) 99999-0000"))
         assertEquals("5534999990000", whatsAppNumber("+55 34 99999-0000"))
         assertNull(whatsAppNumber("99999-0000"))

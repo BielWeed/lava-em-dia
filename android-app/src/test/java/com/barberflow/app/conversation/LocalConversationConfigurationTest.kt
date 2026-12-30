@@ -45,7 +45,7 @@ class LocalConversationConfigurationTest {
         settings.save(30, "Bem-vindo à nosso lava-jato!", "Confira sua resposta.")
         val first = send("first")
         assertFalse(first.reply!!.contains("Bem-vindo à nosso lava-jato!"))
-        assertTrue(first.reply.contains("*Olá, Cliente!* Que bom ter você por aqui. 🧽"))
+        assertTrue(first.reply.contains("*Olá, Cliente!* Que bom ter você por aqui. 👋"))
         assertTrue(first.reply.contains("1️⃣ *Marcar lavagem"))
         assertFalse(first.reply.contains("cut"))
         send("services", "1")
@@ -55,7 +55,7 @@ class LocalConversationConfigurationTest {
         assertTrue(invalid.reply.contains("Escolha um serviço pelo *número* ou escreva o nome:"))
         settings.save(30, "Nova saudação", "Resposta incorreta")
         assertFalse(send("restart", "menu").reply!!.contains("Nova saudação"))
-        assertTrue(send("other", chat = "other").reply!!.contains("*Olá, Cliente!* Que bom ter você por aqui. 🧽"))
+        assertTrue(send("other", chat = "other").reply!!.contains("*Olá, Cliente!* Que bom ter você por aqui. 👋"))
         assertEquals("Nova saudação", db.dao().conversationPreferences()!!.greeting)
     }
 

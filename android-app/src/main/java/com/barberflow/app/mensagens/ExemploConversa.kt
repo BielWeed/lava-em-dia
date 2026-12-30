@@ -1,6 +1,12 @@
 package com.barberflow.app.mensagens
 
-import com.barberflow.app.conversation.CAR_QUESTION
+import com.barberflow.app.conversation.CAR_SIGN
+import com.barberflow.app.conversation.DATE_SIGN
+import com.barberflow.app.conversation.TIME_SIGN
+import com.barberflow.app.conversation.WASH_SIGN
+import com.barberflow.app.conversation.carQuestion
+import com.barberflow.app.conversation.sign
+import com.barberflow.app.conversation.washQuestion
 import com.barberflow.app.conversation.CarSize
 import com.barberflow.app.conversation.ConversationStyles
 import com.barberflow.app.conversation.MenuChoice
@@ -157,9 +163,9 @@ fun exemploConversa(
         MenuCopy.MAIN_FOOTER,
     )
     val carMenu = MenuSnapshot("CARS", CarSize.entries.map { MenuChoice(it.code, it.label, "size", if (it.examples.isEmpty()) "" else "(${it.examples})") })
-    val carReply = joinBlocks(CAR_QUESTION, carMenu.lines() + MenuCopy.menusFooter(true))
+    val carReply = joinBlocks(carQuestion(withEmojis), carMenu.lines() + MenuCopy.menusFooter(true))
     val servicesReply = joinBlocks(
-        "*$SAMPLE_CAR_TITLE*. O que vamos fazer?",
+        washQuestion(SAMPLE_CAR_TITLE, withEmojis),
         servicesMenu.lines(),
         "${MenuCopy.SERVICE_INSTRUCTION}${MenuCopy.menusFooter(true)}",
     )
@@ -174,10 +180,10 @@ fun exemploConversa(
         rendered("time_instruction_menus") + MenuCopy.menusFooter(true, timeMenu.backOptionNumber()),
     )
     val reviewSummary = listOf(
-        "*Serviço:* $SAMPLE_SERVICE_NAME",
-        "*Carro:* $SAMPLE_CAR_TITLE",
-        "*Dia:* $dateDisplay",
-        "*Hora:* $SAMPLE_SELECTED_TIME",
+        sign(CAR_SIGN, withEmojis) + "*Carro:* $SAMPLE_CAR_TITLE",
+        sign(WASH_SIGN, withEmojis) + "*Serviço:* $SAMPLE_SERVICE_NAME",
+        sign(DATE_SIGN, withEmojis) + "*Dia:* $dateDisplay",
+        sign(TIME_SIGN, withEmojis) + "*Hora:* $SAMPLE_SELECTED_TIME",
     ).joinToString("\n")
     val reviewReply = joinBlocks(
         rendered("review", fullValues),

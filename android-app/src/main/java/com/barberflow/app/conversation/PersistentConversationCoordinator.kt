@@ -2141,6 +2141,8 @@ class PersistentConversationCoordinator(
         val active = db.dao().activeProfessionals()
         return if (active.isEmpty()) db.dao().activeServices().any { it.carSize.isNotEmpty() } else active.all { isBay(it.id) }
     }
+    private suspend fun decorated(): Boolean =
+        ConversationStyles.usesDecorativeEmojis((db.dao().conversationPreferences() ?: ConversationPreferencesEntity()).stylePresetId)
     private suspend fun walkInOnly(): Boolean = db.dao().conversationPreferences()?.walkInOnly == true && usesBays()
     private suspend fun mainKind(): String = if (walkInOnly()) WALK_IN_MENU else "MAIN"
     private suspend fun mainLines(): String = if (walkInOnly()) MenuCopy.WALK_IN_LINES else MenuCopy.MAIN_LINES
@@ -2194,8 +2196,9 @@ class PersistentConversationCoordinator(
             query = pending,
         )
         saveMenu(id, now, menu)
-        val question = if (pending == null) CAR_QUESTION
-        else "Qual é o tamanho do seu carro (${whatsappBold(pending)})?\nResponda com o *número*:"
+        val withEmojis = decorated()
+        val question = if (pending == null) carQuestion(withEmojis)
+        else sign(CAR_SIGN, withEmojis) + "Qual é o tamanho do seu carro (${whatsappBold(pending)})?\nResponda com o *número*:"
         return Transition(Session(step = Step.SERVICE), joinBlocks(notice, question, menu.lines() + MenuCopy.menusFooter(true)))
     }
 
@@ -2236,7 +2239,7 @@ class PersistentConversationCoordinator(
         val lines = services.take(MAX_PRICE_LINES).joinToString("\n") { "• ${MenuChoice(it.id, sanitizeTemplateValue(it.name), "", formatWashDetail(it.priceCents, it.durationMinutes)).displayLabel()}" }
         return Transition(
             Session(step = Step.START, car = car),
-            joinBlocks("*${sanitizeTemplateValue(car.title())}*", lines, "Aqui é por *ordem de chegada*, não precisa marcar. ${nextOpening(now)}".trim(), "0️⃣ Menu principal"),
+            joinBlocks(sign(CAR_SIGN, decorated()) + "*${sanitizeTemplateValue(car.title())}*", lines, "Aqui é por *ordem de chegada*, não precisa marcar. ${nextOpening(now)}".trim(), "0️⃣ Menu principal"),
             menuRebuilt = true,
         )
     }
@@ -2449,7 +2452,7 @@ class PersistentConversationCoordinator(
         if (walkInOnly()) return priceList(id, now, car, services)
         val menu = requireNotNull(buildServicesSnapshot(services, page, withBack = true))
         saveMenu(id, now, menu)
-        val body = joinBlocks("*${sanitizeTemplateValue(car.title())}*. O que vamos fazer?", menu.lines(), MenuCopy.SERVICE_INSTRUCTION + servicesFooter(menu))
+        val body = joinBlocks(washQuestion(sanitizeTemplateValue(car.title()), decorated()), menu.lines(), MenuCopy.SERVICE_INSTRUCTION + servicesFooter(menu))
         return Transition(Session(step = Step.SERVICE, car = car), body)
     }
     private suspend fun professionalsMenu(
@@ -2808,14 +2811,15 @@ class PersistentConversationCoordinator(
                 val bays = usesBays()
                 val service = db.dao().service(current.service.orEmpty())
                 val price = current.targetAppointmentId?.let { db.dao().appointment(it) }?.let { effectivePriceCents(it, service) } ?: service?.priceCents ?: 0L
+                val withEmojis = decorated()
                 val summary = listOfNotNull(
                     header.takeIf { it.isNotBlank() },
-                    current.car?.takeIf { bays }?.let { "*Carro:* ${sanitizeTemplateValue(if (current.mode == ConversationMode.RESCHEDULE) it.label else it.title())}" },
-                    "*Serviço:* $serviceName",
+                    current.car?.takeIf { bays }?.let { sign(CAR_SIGN, withEmojis) + "*Carro:* ${sanitizeTemplateValue(if (current.mode == ConversationMode.RESCHEDULE) it.label else it.title())}" },
+                    sign(WASH_SIGN, withEmojis) + "*Serviço:* $serviceName",
                     if (bays) null else "*Profissional:* $profName",
-                    "*Dia:* ${displayDate(current.date)}",
-                    "*Hora:* $time",
-                    if (bays) formatServicePrice(price)?.let { "*Valor:* $it" } else null,
+                    sign(DATE_SIGN, withEmojis) + "*Dia:* ${displayDate(current.date)}",
+                    sign(TIME_SIGN, withEmojis) + "*Hora:* $time",
+                    if (bays) formatServicePrice(price)?.let { sign(PRICE_SIGN, withEmojis) + "*Valor:* $it" } else null,
                 ).joinToString("\n")
                 val cta = text(if (menusOnly) "review_cta_menus" else "review_cta_hybrid")
                 result.copy(reply = joinBlocks(summary, cta), messageKey = "review", menuRebuilt = true)

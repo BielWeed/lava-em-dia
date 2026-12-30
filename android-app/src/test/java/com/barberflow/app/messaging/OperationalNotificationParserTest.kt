@@ -394,7 +394,7 @@ class OperationalNotificationParserTest {
             assertFalse(parsed.events.single().own)
         }
 
-        val plainTexts = listOf("Oi", "Foto", "1", "👍", "😀🧽")
+        val plainTexts = listOf("Oi", "Foto", "1", "👍", "😀🚿")
         plainTexts.forEachIndexed { idx, text ->
             val parsed = requireBatch(notification(listOf(message(text, 3000L + idx))))
             assertFalse("Texto comum '$text' não deve ser marcado como mídia", parsed.events.single().media)

@@ -272,7 +272,7 @@ class OperationalMessageProcessorTest {
         assertTrue(fake.sent.last().second.contains("nome", ignoreCase = true))
 
         t += 1_000L
-        assertEquals(SendResult.Sent, proc().process(send("m3", "😀🧽")))
+        assertEquals(SendResult.Sent, proc().process(send("m3", "😀🚿")))
         assertFalse(db.dao().client(clientId)!!.nameConfirmed)
         assertEquals(2, bindings.get(newChat)!!.invalidStreak)
 

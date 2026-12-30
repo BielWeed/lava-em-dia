@@ -185,7 +185,7 @@ class ClientPresentationTest {
         assertEquals("?", nameInitials("💈"))
         assertEquals("J", nameInitials("💈João"))
         assertEquals("JS", nameInitials("💈João 🔥Silva"))
-        assertEquals("AM", nameInitials("🧽 Ana Maria"))
+        assertEquals("AM", nameInitials("🚿 Ana Maria"))
         assertEquals("?", nameInitials("💈🔥"))
         assertEquals("?", nameInitials("---"))
         assertEquals("J", nameInitials("💈 João", maxChars = 1))

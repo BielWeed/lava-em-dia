@@ -1067,7 +1067,7 @@ class AgendaLogicTest {
         assertEquals("C", clientInitials("💈"))
         assertEquals("J", clientInitials("💈João"))
         assertEquals("JS", clientInitials("💈João 🔥Silva"))
-        assertEquals("AM", clientInitials("🧽 Ana Maria"))
+        assertEquals("AM", clientInitials("🚿 Ana Maria"))
         assertEquals("C", clientInitials("💈🔥"))
         assertEquals("C", clientInitials("---"))
         assertEquals("51", clientInitials("+55 11"))

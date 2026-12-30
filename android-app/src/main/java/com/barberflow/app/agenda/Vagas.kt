@@ -86,7 +86,7 @@ internal fun carsInWash(appointments: List<AppointmentEntity>, nowEpochMs: Long)
 
 internal fun carReadyMessage(clientName: String, car: String): String {
     val greeting = clientName.trim().substringBefore(' ').takeIf { it.isNotEmpty() }?.let { "Oi, $it! " }.orEmpty()
-    return "${greeting}Seu carro${car.trim().takeIf { it.isNotEmpty() }?.let { " ($it)" }.orEmpty()} está pronto. Pode vir buscar! 🚗"
+    return "✨ ${greeting}Seu carro${car.trim().takeIf { it.isNotEmpty() }?.let { " ($it)" }.orEmpty()} está pronto.\n🚗 Pode vir buscar!"
 }
 
 /** Telefone para o `wa.me`: só dígitos com o 55. Nulo quando não dá para ter certeza do número. */

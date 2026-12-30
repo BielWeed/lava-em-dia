@@ -75,7 +75,7 @@ class ServicePriceFlowTest {
         val confirmedReply = requireNotNull(confirmed.reply)
         assertTrue(
             confirmedReply,
-            confirmedReply.contains("🧽 *Serviço:* Corte\n💰 *Valor total:* R$ 35\n⏱️ *Duração:* cerca de 30 min (termina por volta de 10:00)\n👤 *Profissional:* João"),
+            confirmedReply.contains("🚿 *Serviço:* Corte\n💰 *Valor total:* R$ 35\n⏱️ *Duração:* cerca de 30 min (termina por volta de 10:00)\n👤 *Profissional:* João"),
         )
 
         // Remarcação também exibe o valor total.
@@ -85,7 +85,7 @@ class ServicePriceFlowTest {
         val rescheduledReply = requireNotNull(rescheduled.reply)
         assertTrue(
             rescheduledReply,
-            Regex("🧽 \\*Serviço:\\* Corte\n💰 \\*Valor total:\\* R\\$ 35\n⏱️ \\*Duração:\\* cerca de 30 min \\(termina por volta de \\d{2}:\\d{2}\\)\n👤 \\*Profissional:\\* João").containsMatchIn(rescheduledReply),
+            Regex("🚿 \\*Serviço:\\* Corte\n💰 \\*Valor total:\\* R\\$ 35\n⏱️ \\*Duração:\\* cerca de 30 min \\(termina por volta de \\d{2}:\\d{2}\\)\n👤 \\*Profissional:\\* João").containsMatchIn(rescheduledReply),
         )
     }
 
@@ -121,7 +121,7 @@ class ServicePriceFlowTest {
         val confirmedReply = requireNotNull(confirmed.reply)
         assertTrue(
             confirmedReply,
-            confirmedReply.contains("🧽 *Serviço:* Retoque\n⏱️ *Duração:* cerca de 15 min (termina por volta de 09:30)\n👤 *Profissional:* João"),
+            confirmedReply.contains("🚿 *Serviço:* Retoque\n⏱️ *Duração:* cerca de 15 min (termina por volta de 09:30)\n👤 *Profissional:* João"),
         )
         assertFalse(confirmedReply.contains("Valor total"))
         assertFalse(confirmedReply.contains("R$ 0"))
@@ -134,7 +134,7 @@ class ServicePriceFlowTest {
         val rescheduledReply = requireNotNull(rescheduled.reply)
         assertTrue(
             rescheduledReply,
-            rescheduledReply.contains("🧽 *Serviço:* Retoque\n⏱️ *Duração:* cerca de 15 min (termina por volta de ") && rescheduledReply.contains(")\n👤 *Profissional:* João"),
+            rescheduledReply.contains("🚿 *Serviço:* Retoque\n⏱️ *Duração:* cerca de 15 min (termina por volta de ") && rescheduledReply.contains(")\n👤 *Profissional:* João"),
         )
         assertFalse(rescheduledReply.contains("Valor total"))
         assertFalse(rescheduledReply.contains("{{"))

@@ -51,7 +51,7 @@ class AutoNameAndBookingLimitTest {
         assertNull(parseClientName("   "))
         assertNull(parseClientName("a"))
         assertNull(parseClientName("123456"))
-        assertNull(parseClientName("😀🧽"))
+        assertNull(parseClientName("😀🚿"))
         assertNull(parseClientName("123 👍"))
         assertNull(parseClientName("a".repeat(41)))
         assertNull(parseClientName("João\nSilva"))
@@ -345,7 +345,7 @@ class AutoNameAndBookingLimitTest {
 
         val confirmedReply = send("manual-chat", "manual-client", "oi").reply!!
         assertFalse("Texto editado em message_templates deve ser ignorado: $confirmedReply", confirmedReply.contains("Fala, Maria!"))
-        assertTrue(confirmedReply.contains("*Olá, Maria!* Que bom ter você por aqui. 🧽"))
+        assertTrue(confirmedReply.contains("*Olá, Maria!* Que bom ter você por aqui. 👋"))
         assertFalse(confirmedReply.contains("{{"))
     }
 

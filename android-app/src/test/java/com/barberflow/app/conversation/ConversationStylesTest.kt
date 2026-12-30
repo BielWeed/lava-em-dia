@@ -41,7 +41,7 @@ class ConversationStylesTest {
         assertEquals("Padrão", ConversationStyles.label(ConversationStyles.PERSONALIZADO))
     }
     @Test fun `stripping emojis never leaves double spaces or trailing blanks`() {
-        val stripped = ConversationStyles.stripEmojis("Olá! Que bom ter você por aqui. 🧽\n1 — Corte")
+        val stripped = ConversationStyles.stripEmojis("Olá! Que bom ter você por aqui. 👋\n1 — Corte")
         assertFalse(stripped.contains("  "))
         assertFalse(stripped.contains("✂"))
         assertTrue(stripped.contains("1 — Corte"))

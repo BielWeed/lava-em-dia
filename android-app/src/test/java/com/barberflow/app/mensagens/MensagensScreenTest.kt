@@ -306,7 +306,7 @@ class MensagensScreenTest : ShellHarness() {
         val withNormalizedPix = activity.openExampleAndReadTexts()
         assertTrue(
             "Prévia deve mostrar a chave Pix normalizada na confirmação:\n$withNormalizedPix",
-            withNormalizedPix.contains("💸 Pagamento por Pix: +5511987654321"),
+            withNormalizedPix.contains("💠 Pagamento por Pix: +5511987654321"),
         )
         assertEquals(
             "Linha do Pix deve aparecer só uma vez na conversa de exemplo",
@@ -321,7 +321,7 @@ class MensagensScreenTest : ShellHarness() {
             "Estilo Formal na prévia deve mostrar a chave Pix sem emoji:\n$formalWithPix",
             formalWithPix.contains("Pagamento por Pix: +5511987654321"),
         )
-        assertFalse("Estilo Formal na prévia não deve mostrar 💸:\n$formalWithPix", formalWithPix.contains("💸"))
+        assertFalse("Estilo Formal na prévia não deve mostrar 💠:\n$formalWithPix", formalWithPix.contains("💠"))
         activity.click("Fechar")
 
         // 2) Chave inválida na tela: prévia omite a linha do Pix.
@@ -350,7 +350,7 @@ class MensagensScreenTest : ShellHarness() {
         val withSavedCpf = reopened.openExampleAndReadTexts()
         assertTrue(
             "Prévia deve mostrar a chave CPF já salva sem máscara:\n$withSavedCpf",
-            withSavedCpf.contains("💸 Pagamento por Pix: 34999990059"),
+            withSavedCpf.contains("💠 Pagamento por Pix: 34999990059"),
         )
         reopened.click("Fechar")
     }

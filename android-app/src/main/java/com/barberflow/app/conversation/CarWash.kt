@@ -34,7 +34,21 @@ fun bayName(number: Int): String = "Vaga $number"
 fun isBay(professionalId: String?): Boolean = professionalId?.startsWith(BAY_ID_PREFIX) == true
 
 /** O carro do cliente nesta conversa: o texto que aparece na agenda e o tamanho que decide o preço. */
-internal const val CAR_QUESTION = "*Qual é o seu carro?*\nEscreva o modelo (ex.: *HB20 branco*) ou responda com o *número*:"
+private const val CAR_QUESTION = "*Qual é o seu carro?*\nEscreva o modelo (ex.: *HB20 branco*) ou responda com o *número*:"
+
+/** Emoji que diz o que a linha é. Os estilos Formal e Curto não usam. */
+internal const val CAR_SIGN = "🚗 "
+internal const val WASH_SIGN = "🚿 "
+internal const val DATE_SIGN = "📅 "
+internal const val TIME_SIGN = "⏰ "
+internal const val PRICE_SIGN = "💰 "
+internal fun sign(emoji: String, withEmojis: Boolean): String = if (withEmojis) emoji else ""
+
+internal fun carQuestion(withEmojis: Boolean): String = sign(CAR_SIGN, withEmojis) + CAR_QUESTION
+
+/** O carro numa linha e a pergunta na outra. */
+internal fun washQuestion(car: String, withEmojis: Boolean): String =
+    if (withEmojis) "$CAR_SIGN*$car*\n${WASH_SIGN}O que vamos fazer?" else "*$car*. O que vamos fazer?"
 
 data class Car(val label: String, val size: CarSize) {
     /** "HB20 branco (hatch)"; quando o texto já diz o tamanho, só "Hatch prata". */

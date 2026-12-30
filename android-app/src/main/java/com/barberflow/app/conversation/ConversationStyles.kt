@@ -29,11 +29,11 @@ object ConversationStyles {
     }
 
     private val padraoNamedBodies = mapOf(
-        "greeting" to "*Olá, {{name}}!* Que bom ter você por aqui. 🧽",
+        "greeting" to "*Olá, {{name}}!* Que bom ter você por aqui. 👋",
         "confirmed" to "✅ *Horário confirmado*, *{{name}}*! Te esperamos por aqui.",
-        "cancelled" to "*Agendamento cancelado*, *{{name}}*. Quando quiser, podemos marcar outro horário.",
-        "rescheduled" to "✅ *Agendamento reagendado*, *{{name}}*! Tudo atualizado por aqui.",
-        "expired" to "*Olá de novo, {{name}}!* Faz um tempinho desde nossa última mensagem. Vamos começar novamente por aqui.",
+        "cancelled" to "❌ *Agendamento cancelado*, *{{name}}*. Quando quiser, podemos marcar outro horário.",
+        "rescheduled" to "🔄 *Agendamento reagendado*, *{{name}}*! Tudo atualizado por aqui.",
+        "expired" to "👋 *Olá de novo, {{name}}!* Faz um tempinho desde nossa última mensagem. Vamos começar novamente por aqui.",
     )
 
     private val formalBodies = mapOf(
@@ -66,33 +66,33 @@ object ConversationStyles {
         "expired" to "*Olá novamente, {{name}}.* Notamos que faz algum tempo desde sua última mensagem e recomeçamos seu atendimento.",
     )
     private val descontraidoBodies = mapOf(
-        "greeting" to "*E aí, tudo joia?* 🧽",
-        "name_registered" to "*Prazer, {{client}}!* Que bom ter você aqui! 🧽",
+        "greeting" to "*E aí, tudo joia?* 👋",
+        "name_registered" to "*Prazer, {{client}}!* Que bom ter você aqui! 🤝",
         "name_invalid" to "*Opa, não peguei seu nome!* 😅\n\nMe manda só o seu *nome* pra eu fazer seu cadastro.",
         "invalid" to "*Opa, não entendi!* Manda de novo?",
-        "choose_service" to "🧽 *Bora agendar!*",
+        "choose_service" to "📅 *Bora agendar!*",
         "choose_professional" to "*Show!*",
         "choose_date" to "📅 *Qual dia fica melhor pra você?*",
         "choose_time" to "⏰ *Que horas fica bom pra você?*",
-        "review" to "📅 *Confere aí se está tudo certo:*",
+        "review" to "📋 *Confere aí se está tudo certo:*",
         "confirmed" to "✅ *Fechou! Horário reservado, te esperamos!*",
-        "confirmed_details" to "📅 *Dia:* {{date}}\n⏰ *Hora:* {{time}}\n🚗 *Carro:* {{car}}\n🧽 *Serviço:* {{service}}\n💰 *Valor total:* {{price}}\n⏱️ *Duração:* {{duration}}\n👤 *Profissional:* {{professional}}\n💸 *Pagamento por Pix:* {{pix}}\n\nSe precisar mudar, manda *menu* e escolhe *2* pra remarcar ou cancelar.",
-        "cancelled" to "*Cancelado!* Quando quiser, é só chamar.",
-        "rescheduled" to "✅ *Remarcado!* Anota aí o novo horário.",
-        "rescheduled_details" to "📅 *Novo dia:* {{date}}\n⏰ *Novo horário:* {{time}}\n🚗 *Carro:* {{car}}\n🧽 *Serviço:* {{service}}\n💰 *Valor total:* {{price}}\n⏱️ *Duração:* {{duration}}\n👤 *Profissional:* {{professional}}\n\nTe esperamos lá!",
+        "confirmed_details" to "📅 *Dia:* {{date}}\n⏰ *Hora:* {{time}}\n🚗 *Carro:* {{car}}\n🚿 *Serviço:* {{service}}\n💰 *Valor total:* {{price}}\n⏱️ *Duração:* {{duration}}\n👤 *Profissional:* {{professional}}\n💠 *Pagamento por Pix:* {{pix}}\n\nSe precisar mudar, manda *menu* e escolhe *2* pra remarcar ou cancelar.",
+        "cancelled" to "❌ *Cancelado!* Quando quiser, é só chamar.",
+        "rescheduled" to "🔄 *Remarcado!* Anota aí o novo horário.",
+        "rescheduled_details" to "📅 *Novo dia:* {{date}}\n⏰ *Novo horário:* {{time}}\n🚗 *Carro:* {{car}}\n🚿 *Serviço:* {{service}}\n💰 *Valor total:* {{price}}\n⏱️ *Duração:* {{duration}}\n👤 *Profissional:* {{professional}}\n\nTe esperamos lá!",
         "appointments" to "📅 *Olha seus próximos horários:*",
-        "expired" to "*Quanto tempo!* Vamos recomeçar do zero por aqui. 🧽",
+        "expired" to "👋 *Quanto tempo!* Vamos recomeçar do zero por aqui.",
         "unavailable" to "*Ih, esse horário acabou de voar!* Escolhe outro?",
         "complete" to "*Isso aí já foi feito!* Quer agendar outro?",
-        "confirmed_details_menus" to "📅 *Dia:* {{date}}\n⏰ *Hora:* {{time}}\n🚗 *Carro:* {{car}}\n🧽 *Serviço:* {{service}}\n💰 *Valor total:* {{price}}\n⏱️ *Duração:* {{duration}}\n👤 *Profissional:* {{professional}}\n💸 *Pagamento por Pix:* {{pix}}\n\nSe precisar mudar, volta pro menu principal e escolhe *2* pra remarcar ou cancelar.\n0️⃣ Menu principal",
+        "confirmed_details_menus" to "📅 *Dia:* {{date}}\n⏰ *Hora:* {{time}}\n🚗 *Carro:* {{car}}\n🚿 *Serviço:* {{service}}\n💰 *Valor total:* {{price}}\n⏱️ *Duração:* {{duration}}\n👤 *Profissional:* {{professional}}\n💠 *Pagamento por Pix:* {{pix}}\n\nSe precisar mudar, volta pro menu principal e escolhe *2* pra remarcar ou cancelar.\n0️⃣ Menu principal",
         "complete_menus" to "*Tá tudo certo!* Pra marcar, remarcar ou cancelar, é só voltar pro menu principal.",
     )
     private val descontraidoNamedBodies = mapOf(
-        "greeting" to "*E aí, {{name}}!* Tudo joia? 🧽",
+        "greeting" to "*E aí, {{name}}!* Tudo joia? 👋",
         "confirmed" to "✅ *Fechou, {{name}}!* Horário reservado, te esperamos!",
-        "cancelled" to "*Tudo certo, {{name}}, horário cancelado!* Quando quiser, é só chamar.",
-        "rescheduled" to "✅ *Remarcado, {{name}}!* Anota aí o novo horário.",
-        "expired" to "*E aí, {{name}}, quanto tempo!* Vamos recomeçar do zero por aqui. 🧽",
+        "cancelled" to "❌ *Tudo certo, {{name}}, horário cancelado!* Quando quiser, é só chamar.",
+        "rescheduled" to "🔄 *Remarcado, {{name}}!* Anota aí o novo horário.",
+        "expired" to "👋 *E aí, {{name}}, quanto tempo!* Vamos recomeçar do zero por aqui.",
     )
     private val enxutoBodies = mapOf(
         "greeting" to "*Olá!*",

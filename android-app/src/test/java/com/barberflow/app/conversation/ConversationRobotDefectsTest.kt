@@ -614,7 +614,7 @@ class ConversationRobotDefectsTest {
         assertEquals("MAIN", db.menus().get("chat-m4-obrigado")?.kind)
         assertNotEquals(firstBookingId, db.dao().conversation("chat-m4-obrigado")!!.bookingKey)
         val thanksReply = requireNotNull(afterThanks.reply)
-        assertTrue("Deve usar a saudação normal (greeting):\n$thanksReply", thanksReply.startsWith("*Olá, Maria!* Que bom ter você por aqui. 🧽"))
+        assertTrue("Deve usar a saudação normal (greeting):\n$thanksReply", thanksReply.startsWith("*Olá, Maria!* Que bom ter você por aqui. 👋"))
         assertTrue("Deve abrir o menu principal:\n$thanksReply", thanksReply.contains("1️⃣ *Marcar lavagem*"))
         assertFalse("Não pode enviar texto de expired ('Faz um tempinho'):\n$thanksReply", thanksReply.contains("Faz um tempinho"))
         assertFalse("Não pode enviar texto de expired ('Vamos começar novamente'):\n$thanksReply", thanksReply.contains("Vamos começar novamente"))
@@ -628,7 +628,7 @@ class ConversationRobotDefectsTest {
         assertEquals(Step.SERVICE, afterOk.session.step)
         assertEquals("MAIN", db.menus().get("chat-m4-ok")?.kind)
         val okReply = requireNotNull(afterOk.reply)
-        assertTrue(okReply.startsWith("*Olá, Maria!* Que bom ter você por aqui. 🧽"))
+        assertTrue(okReply.startsWith("*Olá, Maria!* Que bom ter você por aqui. 👋"))
         assertTrue(okReply.contains("1️⃣ *Marcar lavagem*"))
         assertFalse(okReply.contains("Faz um tempinho"))
         assertFalse(okReply.contains("Vamos começar novamente"))
@@ -1335,7 +1335,7 @@ class ConversationRobotDefectsTest {
             "c-star",
             ConversationPreferencesEntity(),
         )
-        assertEquals("Prazer, *João Silva*! 🧽", nameRegistered)
+        assertEquals("Prazer, *João Silva*! 🤝", nameRegistered)
         val parsedName = parseWhatsAppMarkdown(nameRegistered)
         assertFalse(parsedName.text.contains('*'))
         assertFalse(parsedName.text.contains('\n'))

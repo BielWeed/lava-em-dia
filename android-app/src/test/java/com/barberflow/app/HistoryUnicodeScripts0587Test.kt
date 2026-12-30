@@ -147,7 +147,7 @@ class HistoryUnicodeScripts0587Test {
         val mathBoldA = "\uD835\uDC00" // U+1D400 MATHEMATICAL BOLD CAPITAL A
         val mathBoldLowerA = "\uD835\uDC1A" // U+1D41A MATHEMATICAL BOLD SMALL A
         val grinningEmoji = "\uD83D\uDE00" // U+1F600 nao e letra
-        val scissorsEmoji = "🧽"
+        val scissorsEmoji = "🚿"
 
         assertFalse(hasSearchTextLetter(""))
         assertFalse(hasSearchTextLetter("1234567890"))

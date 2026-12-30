@@ -46,7 +46,7 @@ class ConversationEditableCopyTest {
         val reply = send("oi").reply!!
         assertFalse(reply.contains("Oi editado do dono!"))
         assertFalse(reply.contains("Oi! O que vamos fazer?"))
-        assertTrue(reply.contains("*Olá, Maria!* Que bom ter você por aqui. 🧽"))
+        assertTrue(reply.contains("*Olá, Maria!* Que bom ter você por aqui. 👋"))
         assertTrue(reply.contains("Como podemos ajudar?"))
         assertTrue(reply.contains("1️⃣ *Marcar lavagem*"))
         assertTrue(reply.contains("Responda com o *número* da opção."))

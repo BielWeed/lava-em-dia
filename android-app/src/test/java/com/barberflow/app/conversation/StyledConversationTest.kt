@@ -72,7 +72,7 @@ class StyledConversationTest {
             ),
         )
         val reply = send("oi").reply!!
-        assertTrue(reply.startsWith("*Olá, Maria!* Que bom ter você por aqui. 🧽"))
+        assertTrue(reply.startsWith("*Olá, Maria!* Que bom ter você por aqui. 👋"))
         assertFalse(reply.contains("Que bom ter você no nosso lava-jato"))
     }
     @Test fun `saved row equal to factory body is a restore and still receives the style`() = runBlocking {
@@ -83,7 +83,7 @@ class StyledConversationTest {
     @Test fun `factory defaults keep replies exactly as before presets`() = runBlocking {
         db.dao().saveConversationPreferences(ConversationPreferencesEntity())
         val reply = send("oi").reply!!
-        assertTrue(reply.startsWith("*Olá, Maria!* Que bom ter você por aqui. 🧽"))
+        assertTrue(reply.startsWith("*Olá, Maria!* Que bom ter você por aqui. 👋"))
     }
     @Test fun `style intros never duplicate the fixed question the coordinator appends`() = runBlocking {
         val walk = mapOf(

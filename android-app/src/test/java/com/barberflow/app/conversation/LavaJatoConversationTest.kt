@@ -7,6 +7,8 @@ import com.barberflow.app.data.AppDatabase
 import com.barberflow.app.data.AppointmentEntity
 import com.barberflow.app.data.BotSettingsEntity
 import com.barberflow.app.data.ClientEntity
+import com.barberflow.app.data.ConversationPreferencesEntity
+import com.barberflow.app.data.MessageTemplateEntity
 import com.barberflow.app.data.PatioStore
 import com.barberflow.app.data.PreferenceStoreForTest
 import com.barberflow.app.data.SizePrice
@@ -104,6 +106,40 @@ class LavaJatoConversationTest {
         hasNot(cancelled, "Vaga", " com ")
         assertEquals("CANCELLED", db.dao().appointment(saved.id)!!.status)
         println(transcript)
+    }
+
+    private suspend fun wholeConversation(client: String): List<String> =
+        listOf("oi", "1", "hb20 branco", "completa", "2", "1", "sim", "quero remarcar", "1", "1", "2", "2", "1", "cancelar", "1", "2", "1").map { say(it, client) }
+
+    @Test fun `cada linha tem o emoji do que ela e e a esponja nao volta`() = runBlocking {
+        // Texto da 1.0.0 guardado no aparelho: o robô não usa, e a esponja não pode voltar por ele.
+        db.templates().save(MessageTemplateEntity("greeting", "*Olá!* Que bom ter você por aqui. \uD83E\uDDFD"))
+        db.templates().save(MessageTemplateEntity("choose_service", "\uD83E\uDDFD *Vamos agendar seu horário*"))
+        val replies = wholeConversation("client")
+        has(replies[0], "*Olá, Marcos!* Que bom ter você por aqui. 👋")
+        has(replies[1], "🚗 *Qual é o seu carro?*")
+        has(replies[2], "🚗 *HB20 branco (hatch)*\n🚿 O que vamos fazer?")
+        has(replies[3], "📅 *Qual dia")
+        has(replies[4], "⏰ *Escolha o melhor horário:*", "🌅 Manhã", "☀️ Tarde")
+        has(replies[5], "📋 *Confira", "🚗 *Carro:*", "🚿 *Serviço:*", "📅 *Dia:*", "⏰ *Hora:*", "💰 *Valor:*")
+        has(replies[6], "✅ *Horário confirmado*", "📅 *Dia:*", "⏰ *Hora:*", "🚗 *Carro:*", "🚿 *Serviço:*", "💰 *Valor total:*", "⏱️ *Duração:*")
+        has(replies[12], "🔄 *Agendamento reagendado*")
+        has(replies[16], "❌ *Agendamento cancelado*")
+        val pictograph = Regex("[\\x{1F300}-\\x{1FAFF}\\x{2600}-\\x{27BF}\\x{23E9}-\\x{23FA}]")
+        replies.forEach { reply ->
+            hasNot(reply, "\uD83E\uDDFD")
+            // Resposta que começa com marcador de mídia do WhatsApp volta como mídia e pausa a conversa.
+            listOf("📷", "🎥", "📹", "🎞", "👾", "🎤", "🎵", "🎧", "💟", "📄", "📊", "📍", "👤", "🚫").forEach { assertFalse("começa com $it: $reply", reply.startsWith(it)) }
+            reply.lines().forEach { assertTrue("mais de um emoji em: $it", pictograph.findAll(it).count() <= 1) }
+        }
+    }
+
+    @Test fun `formal e curto continuam sem emoji`() = runBlocking {
+        val pictograph = Regex("[\\x{1F300}-\\x{1FAFF}\\x{2600}-\\x{27BF}\\x{23E9}-\\x{23FA}]")
+        listOf(ConversationStyles.FORMAL to "ana", ConversationStyles.ENXUTO to "leo").forEach { (style, client) ->
+            db.dao().saveConversationPreferences(ConversationPreferencesEntity(stylePresetId = style))
+            wholeConversation(client).forEach { assertFalse("emoji no estilo $style: $it", pictograph.containsMatchIn(it)) }
+        }
     }
 
     @Test fun `falar com o dono por numero e por escrito`() = runBlocking {

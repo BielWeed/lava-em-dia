@@ -140,14 +140,14 @@ class BusinessNameMessagingTest {
             val namedReply = requireNotNull(coordinator.process("ev-named", "chat-named", "client", "oi", now).reply)
             assertTrue(namedReply.startsWith("*Lava-jato do Zé*\n"))
             assertEquals(
-                "*Lava-jato do Zé*\n*Olá, Maria!* Que bom ter você por aqui. 🧽\n\nComo podemos ajudar?\n\n1️⃣ *Marcar lavagem*\n2️⃣ *Ver, mudar ou cancelar*\n3️⃣ *Falar com o lava-jato*\n\nResponda com o *número* da opção.",
+                "*Lava-jato do Zé*\n*Olá, Maria!* Que bom ter você por aqui. 👋\n\nComo podemos ajudar?\n\n1️⃣ *Marcar lavagem*\n2️⃣ *Ver, mudar ou cancelar*\n3️⃣ *Falar com o lava-jato*\n\nResponda com o *número* da opção.",
                 namedReply,
             )
 
             val unnamedReply = requireNotNull(coordinator.process("ev-unnamed", "chat-unnamed", "new-client", "oi", now).reply)
             assertTrue(unnamedReply.startsWith("*Lava-jato do Zé*\n"))
             assertEquals(
-                "*Lava-jato do Zé*\n*Olá!* Que bom ter você por aqui. 🧽\n\nAntes de começarmos, qual é o seu *nome*?",
+                "*Lava-jato do Zé*\n*Olá!* Que bom ter você por aqui. 👋\n\nAntes de começarmos, qual é o seu *nome*?",
                 unnamedReply,
             )
         }
@@ -185,13 +185,13 @@ class BusinessNameMessagingTest {
 
             val namedReply = requireNotNull(coordinator.process("empty-named", "chat-named", "client", "oi", now).reply)
             assertEquals(
-                "*Olá, Maria!* Que bom ter você por aqui. 🧽\n\nComo podemos ajudar?\n\n1️⃣ *Marcar lavagem*\n2️⃣ *Ver, mudar ou cancelar*\n3️⃣ *Falar com o lava-jato*\n\nResponda com o *número* da opção.",
+                "*Olá, Maria!* Que bom ter você por aqui. 👋\n\nComo podemos ajudar?\n\n1️⃣ *Marcar lavagem*\n2️⃣ *Ver, mudar ou cancelar*\n3️⃣ *Falar com o lava-jato*\n\nResponda com o *número* da opção.",
                 namedReply,
             )
 
             val unnamedReply = requireNotNull(coordinator.process("empty-unnamed", "chat-unnamed", "new-client", "oi", now).reply)
             assertEquals(
-                "*Olá!* Que bom ter você por aqui. 🧽\n\nAntes de começarmos, qual é o seu *nome*?",
+                "*Olá!* Que bom ter você por aqui. 👋\n\nAntes de começarmos, qual é o seu *nome*?",
                 unnamedReply,
             )
         }

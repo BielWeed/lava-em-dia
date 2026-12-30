@@ -119,7 +119,7 @@ class ServicePriceMessagingTest {
                 if (ConversationStyles.usesDecorativeEmojis(preset)) {
                     assertTrue(
                         "$preset/$key:\n$rendered",
-                        rendered.contains("🧽 *Serviço:* Corte\n💰 *Valor total:* R$ 35\n👤 *Profissional:* João"),
+                        rendered.contains("🚿 *Serviço:* Corte\n💰 *Valor total:* R$ 35\n👤 *Profissional:* João"),
                     )
                 } else {
                     assertTrue(
@@ -152,7 +152,7 @@ class ServicePriceMessagingTest {
                     if (ConversationStyles.usesDecorativeEmojis(preset)) {
                         assertTrue(
                             "$preset/$key:\n$rendered",
-                            rendered.contains("🧽 *Serviço:* Corte\n👤 *Profissional:* João"),
+                            rendered.contains("🚿 *Serviço:* Corte\n👤 *Profissional:* João"),
                         )
                     } else {
                         assertTrue(
@@ -196,7 +196,7 @@ class ServicePriceMessagingTest {
         // Linha única com {{price}} ausente cai para o padrão (também sem a linha de preço).
         val onlyPrice = "*Valor total:* {{price}}"
         val fallback = MessageTemplates.render("confirmed_details", onlyPrice, baseValues)
-        assertTrue(fallback.contains("🧽 *Serviço:* Corte"))
+        assertTrue(fallback.contains("🚿 *Serviço:* Corte"))
         assertFalse(fallback.contains("Valor total"))
 
         // Tag inválida na mesma linha de {{price}} continua rejeitada.

@@ -41,20 +41,20 @@ class TemplateConversationTest {
     }
 
     @Test fun `saved custom greeting is ignored in favor of style copy while keeping menu and stored row`() = runBlocking {
-        db.templates().save(MessageTemplateEntity("greeting", "Bem-vinda, {{client}}! 🧽"))
+        db.templates().save(MessageTemplateEntity("greeting", "Bem-vinda, {{client}}! 🚿"))
         val reply = send("oi").reply!!
         assertFalse(reply.contains("Bem-vinda, Maria!"))
-        assertTrue(reply.contains("*Olá, Maria!* Que bom ter você por aqui. 🧽"))
+        assertTrue(reply.contains("*Olá, Maria!* Que bom ter você por aqui. 👋"))
         assertTrue(reply.contains("1️⃣ *Marcar lavagem"))
         assertFalse(reply.contains("{{"))
-        assertEquals("Bem-vinda, {{client}}! 🧽", db.templates().get("greeting")?.body)
+        assertEquals("Bem-vinda, {{client}}! 🚿", db.templates().get("greeting")?.body)
     }
 
     @Test fun `legacy greeting preference is ignored in favor of style copy`() = runBlocking {
         LocalConversationSettings(db).save(30, "Olá {amigo} {{client}}!", "Confira {resposta}")
         val reply = send("oi").reply!!
         assertFalse(reply.contains("Olá {amigo}"))
-        assertTrue(reply.contains("*Olá, Maria!* Que bom ter você por aqui. 🧽"))
+        assertTrue(reply.contains("*Olá, Maria!* Que bom ter você por aqui. 👋"))
         assertTrue(reply.contains("1️⃣ *Marcar lavagem"))
     }
 

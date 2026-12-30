@@ -55,11 +55,11 @@ class PaymentMessagingTest {
     fun `barbearia mode keeps confirmed details byte identical across all presets`() = runBlocking {
         val expectedDetails = mapOf(
             ConversationStyles.PADRAO to
-                "📅 *Dia:* quarta, 16/09/2026\n⏰ *Hora:* 09:30\n🧽 *Serviço:* Corte\n💰 *Valor total:* R$ 35\n⏱️ *Duração:* cerca de 30 min (termina por volta de 10:00)\n👤 *Profissional:* João\n\nSe precisar mudar, responda *menu* e escolha *2* para remarcar ou cancelar.",
+                "📅 *Dia:* quarta, 16/09/2026\n⏰ *Hora:* 09:30\n🚿 *Serviço:* Corte\n💰 *Valor total:* R$ 35\n⏱️ *Duração:* cerca de 30 min (termina por volta de 10:00)\n👤 *Profissional:* João\n\nSe precisar mudar, responda *menu* e escolha *2* para remarcar ou cancelar.",
             ConversationStyles.FORMAL to
                 "*Dia:* quarta, 16/09/2026\n*Hora:* 09:30\n*Serviço:* Corte\n*Valor total:* R$ 35\n*Duração:* cerca de 30 min (termina por volta de 10:00)\n*Profissional:* João\n\nCaso precise alterar, responda *menu* e escolha *2* para remarcar ou cancelar.",
             ConversationStyles.DESCONTRAIDO to
-                "📅 *Dia:* quarta, 16/09/2026\n⏰ *Hora:* 09:30\n🧽 *Serviço:* Corte\n💰 *Valor total:* R$ 35\n⏱️ *Duração:* cerca de 30 min (termina por volta de 10:00)\n👤 *Profissional:* João\n\nSe precisar mudar, manda *menu* e escolhe *2* pra remarcar ou cancelar.",
+                "📅 *Dia:* quarta, 16/09/2026\n⏰ *Hora:* 09:30\n🚿 *Serviço:* Corte\n💰 *Valor total:* R$ 35\n⏱️ *Duração:* cerca de 30 min (termina por volta de 10:00)\n👤 *Profissional:* João\n\nSe precisar mudar, manda *menu* e escolhe *2* pra remarcar ou cancelar.",
             ConversationStyles.ENXUTO to
                 "*Dia:* quarta, 16/09/2026\n*Hora:* 09:30\n*Serviço:* Corte\n*Valor total:* R$ 35\n*Duração:* cerca de 30 min (termina por volta de 10:00)\n*Profissional:* João\n\nPara mudar, responda *menu* e escolha *2*.",
         )
@@ -87,7 +87,7 @@ class PaymentMessagingTest {
             val rendered = MessageTemplates.render("confirmed_details", null, baseValues, styleBody = styleBody)
             assertEquals("preset=$preset", expectedDetails.getValue(preset), rendered)
             assertFalse(rendered.contains("Pix"))
-            assertFalse(rendered.contains("💸"))
+            assertFalse(rendered.contains("💠"))
             assertFalse(rendered.contains("{{"))
 
             // Mesmo com uma chave Pix guardada, o modo BARBEARIA não exibe a linha Pix na confirmação.
@@ -133,14 +133,14 @@ class PaymentMessagingTest {
                 if (ConversationStyles.usesDecorativeEmojis(preset)) {
                     assertTrue(
                         "preset=$preset:\n$reply",
-                        reply.contains("👤 *Profissional:* João\n💸 *Pagamento por Pix:* chave@x.com\n\n"),
+                        reply.contains("👤 *Profissional:* João\n💠 *Pagamento por Pix:* chave@x.com\n\n"),
                     )
                 } else {
                     assertTrue(
                         "preset=$preset:\n$reply",
                         reply.contains("*Profissional:* João\n*Pagamento por Pix:* chave@x.com\n\n"),
                     )
-                    assertFalse("preset=$preset não deve ter emoji:\n$reply", reply.contains("💸"))
+                    assertFalse("preset=$preset não deve ter emoji:\n$reply", reply.contains("💠"))
                 }
                 assertFalse(reply.contains("{{"))
             }
@@ -165,7 +165,7 @@ class PaymentMessagingTest {
                 assertEquals(Step.COMPLETE, confirmed.session.step)
                 val reply = requireNotNull(confirmed.reply)
                 assertFalse("Chave vazia não pode exibir linha Pix:\n$reply", reply.contains("Pagamento por Pix"))
-                assertFalse(reply.contains("💸"))
+                assertFalse(reply.contains("💠"))
                 assertFalse(reply.contains("{{"))
                 assertTrue(reply.contains("👤 *Profissional:* João\n\nSe precisar mudar"))
             }
@@ -192,7 +192,7 @@ class PaymentMessagingTest {
                 val reply = requireNotNull(rescheduled.reply)
                 assertFalse("Remarcação em $preset não pode exibir Pix:\n$reply", reply.contains("Pagamento por Pix"))
                 assertFalse("Remarcação em $preset não pode exibir chave:\n$reply", reply.contains("chave@x.com"))
-                assertFalse("Remarcação em $preset não pode exibir 💸:\n$reply", reply.contains("💸"))
+                assertFalse("Remarcação em $preset não pode exibir 💠:\n$reply", reply.contains("💠"))
                 assertFalse(reply.contains("{{"))
             }
         }

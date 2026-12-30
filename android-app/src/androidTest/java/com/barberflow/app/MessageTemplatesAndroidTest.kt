@@ -18,7 +18,7 @@ class MessageTemplatesAndroidTest {
         assertFalse(MessageTemplates.validate("greeting", "{{client}"))
         assertFalse(MessageTemplates.validate("greeting", "{{unknown}}"))
         assertFalse(MessageTemplates.validate("greeting", "{{date}}"))
-        val body = "Oi {{client}}! 🧽"
+        val body = "Oi {{client}}! 🚿"
         assertEquals(body, MessageEditorCodec.toBody(MessageEditorCodec.toEditor(body)))
     }
 }

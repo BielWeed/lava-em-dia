@@ -49,7 +49,7 @@ class MessageTemplatesTest {
         val details = MessageTemplates.defaultBody("confirmed_details")
         assertTrue(details.contains("📅 *Dia:* {{date}}"))
         assertTrue(details.contains("⏰ *Hora:* {{time}}"))
-        assertTrue(details.contains("🧽 *Serviço:* {{service}}"))
+        assertTrue(details.contains("🚿 *Serviço:* {{service}}"))
         assertTrue(details.contains("👤 *Profissional:* {{professional}}"))
 
         val rescheduled = MessageTemplates.defaultBody("rescheduled_details")
@@ -129,6 +129,6 @@ class MessageTemplatesTest {
             assertFalse("Placeholder de mídia deve ser recusado: '$body'", MessageTemplates.validate("greeting", body))
         }
         assertTrue(MessageTemplates.validate("greeting", "📍 Endereço: Rua das Flores, 123"))
-        assertTrue(MessageTemplates.validate("greeting", "Olá! *Bem-vindo* 🧽"))
+        assertTrue(MessageTemplates.validate("greeting", "Olá! *Bem-vindo* 🚿"))
     }
 }

@@ -88,7 +88,7 @@ class NumbersOnlyConversationTest {
         assertEquals(Step.COMPLETE, cancelled.session.step)
         assertEquals("CANCELLED", db.dao().appointment("mine")!!.status)
         val reply = cancelled.reply!!
-        assertTrue(reply, reply.startsWith("*Agendamento cancelado*, *Maria*."))
+        assertTrue(reply, reply.startsWith("❌ *Agendamento cancelado*, *Maria*."))
         assertFalse(reply, reply.contains("responda", ignoreCase = true))
         assertFalse(reply, reply.contains("*menu*"))
         assertTrue(reply, reply.endsWith("Para marcar outro horário, volte ao menu principal.\n$zero"))

@@ -129,7 +129,7 @@ class ExemploConversaTest {
             baloes.dropLast(1).forEachIndexed { index, balao ->
                 assertFalse("Balão $index em $style não pode citar Pix: ${balao.texto}", balao.texto.contains("Pix"))
                 assertFalse("Balão $index em $style não pode citar a chave: ${balao.texto}", balao.texto.contains(chave))
-                assertFalse("Balão $index em $style não pode ter emoji de Pix: ${balao.texto}", balao.texto.contains("💸"))
+                assertFalse("Balão $index em $style não pode ter emoji de Pix: ${balao.texto}", balao.texto.contains("💠"))
             }
 
             val confirmacao = baloes.last().texto
@@ -138,14 +138,14 @@ class ExemploConversaTest {
             if (ConversationStyles.usesDecorativeEmojis(style)) {
                 assertTrue(
                     "Estilo $style deve mostrar linha do Pix com emoji após o profissional:\n$confirmacao",
-                    confirmacao.contains("(termina por volta de 11:30)\n💸 *Pagamento por Pix:* $chave\n\n"),
+                    confirmacao.contains("(termina por volta de 11:30)\n💠 *Pagamento por Pix:* $chave\n\n"),
                 )
             } else {
                 assertTrue(
                     "Estilo $style deve mostrar linha do Pix sem emoji após o profissional:\n$confirmacao",
                     confirmacao.contains("(termina por volta de 11:30)\n*Pagamento por Pix:* $chave\n\n"),
                 )
-                assertFalse("Estilo $style não deve exibir emoji de Pix:\n$confirmacao", confirmacao.contains("💸"))
+                assertFalse("Estilo $style não deve exibir emoji de Pix:\n$confirmacao", confirmacao.contains("💠"))
             }
         }
     }
@@ -159,7 +159,7 @@ class ExemploConversaTest {
                 assertEquals("Estilo $style com chave '$vazia' deve ser igual ao padrão sem Pix", semPix, baloes)
                 baloes.forEachIndexed { index, balao ->
                     assertFalse("Balão $index em $style não pode citar Pix: ${balao.texto}", balao.texto.contains("Pagamento por Pix"))
-                    assertFalse("Balão $index em $style não pode ter emoji de Pix: ${balao.texto}", balao.texto.contains("💸"))
+                    assertFalse("Balão $index em $style não pode ter emoji de Pix: ${balao.texto}", balao.texto.contains("💠"))
                     assertFalse("Balão $index em $style não pode vazar placeholder: ${balao.texto}", balao.texto.contains("{{"))
                 }
             }

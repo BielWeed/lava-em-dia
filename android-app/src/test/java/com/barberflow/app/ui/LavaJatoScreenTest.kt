@@ -31,6 +31,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowDialog
 import java.io.File
 import java.time.LocalDate
 import java.time.LocalTime
@@ -62,6 +63,8 @@ class LavaJatoScreenTest : ShellHarness() {
         val view = requireNotNull(controller).get().window.decorView
         val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
         view.draw(Canvas(bitmap))
+        // Folhas e avisos moram em janelas próprias, por cima.
+        ShadowDialog.getShownDialogs().filter { it.isShowing }.forEach { it.window?.decorView?.draw(Canvas(bitmap)) }
         File(folder).mkdirs()
         File(folder, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }

@@ -84,7 +84,7 @@ class LocalDataTransfer(
         const val MAX_RESTORE_RECORDS = 60_000
         private const val RESTORE_BATCH_SIZE = 500
         private const val MIN_SUPPORTED_SCHEMA_VERSION = 2L
-        private const val MAX_SUPPORTED_SCHEMA_VERSION = 18L
+        private const val MAX_SUPPORTED_SCHEMA_VERSION = 19L
         private const val STREAM_BUFFER_BYTES = 16 * 1024
         // Bancos legados sem teto de edição para nome/telefone de cliente: amplia só clients.name/phone sem mudar o schema v17.
         private const val MAX_RESTORED_CLIENT_NAME_LENGTH = 2048
@@ -211,6 +211,13 @@ class LocalDataTransfer(
         val status: String,
         val priceCents: Long?,
         val car: String,
+        val pickupAtEpochMs: Long,
+        val deliveryAtEpochMs: Long,
+        val roundMinutes: Int,
+        val transportFeeCents: Long,
+        val address: String,
+        val pickupNoticeAtEpochMs: Long,
+        val deliveryNoticeAtEpochMs: Long,
     )
 
     private data class RawBinding(
@@ -1174,6 +1181,13 @@ class LocalDataTransfer(
                 status = raw.status,
                 priceCents = resolvedPrice,
                 car = raw.car,
+                pickupAtEpochMs = raw.pickupAtEpochMs,
+                deliveryAtEpochMs = raw.deliveryAtEpochMs,
+                roundMinutes = raw.roundMinutes,
+                transportFeeCents = raw.transportFeeCents,
+                address = raw.address,
+                pickupNoticeAtEpochMs = raw.pickupNoticeAtEpochMs,
+                deliveryNoticeAtEpochMs = raw.deliveryNoticeAtEpochMs,
             )
             appointments.add(appointment)
             if (appointment.status == "CONFIRMED") {
@@ -1530,6 +1544,13 @@ class LocalDataTransfer(
         var status: String? = null
         var priceCents: Long? = null
         var car = ""
+        var pickupAt = 0L
+        var deliveryAt = 0L
+        var roundMinutes = 0
+        var transportFee = 0L
+        var address = ""
+        var pickupNoticeAt = 0L
+        var deliveryNoticeAt = 0L
         while (stream.hasNext()) {
             val fieldName = stream.nextName()
             require(seenKeys.add(fieldName)) { "Duplicate backup field" }
@@ -1542,6 +1563,13 @@ class LocalDataTransfer(
                 "endsAtEpochMs" -> endsAtEpochMs = readStrictLong(stream, "endsAtEpochMs")
                 "status" -> status = readStrictString(stream, "status")
                 "car" -> if (!skipIfNull(stream)) car = readStrictString(stream, "car", allowBlank = true)
+                "pickupAtEpochMs" -> if (!skipIfNull(stream)) pickupAt = readStrictLong(stream, "pickupAtEpochMs")
+                "deliveryAtEpochMs" -> if (!skipIfNull(stream)) deliveryAt = readStrictLong(stream, "deliveryAtEpochMs")
+                "roundMinutes" -> if (!skipIfNull(stream)) roundMinutes = readStrictInt(stream, "roundMinutes")
+                "transportFeeCents" -> if (!skipIfNull(stream)) transportFee = readStrictLong(stream, "transportFeeCents")
+                "address" -> if (!skipIfNull(stream)) address = readStrictString(stream, "address", allowBlank = true)
+                "pickupNoticeAtEpochMs" -> if (!skipIfNull(stream)) pickupNoticeAt = readStrictLong(stream, "pickupNoticeAtEpochMs")
+                "deliveryNoticeAtEpochMs" -> if (!skipIfNull(stream)) deliveryNoticeAt = readStrictLong(stream, "deliveryNoticeAtEpochMs")
                 "priceCents" -> {
                     if (!skipIfNull(stream)) {
                         val parsedPrice = readStrictLong(stream, "priceCents")
@@ -1558,6 +1586,10 @@ class LocalDataTransfer(
         val resolvedStatus = requireField(status, "status")
         require(start >= 0L && end > start) { "Invalid appointment interval" }
         require(resolvedStatus in VALID_APPOINTMENT_STATUSES) { "Invalid appointment status" }
+        require(listOf(pickupAt, deliveryAt, transportFee, pickupNoticeAt, deliveryNoticeAt).all { it >= 0L } && roundMinutes in 0..1440) {
+            "Invalid appointment rounds"
+        }
+        require((pickupAt == 0L && deliveryAt == 0L) || roundMinutes > 0) { "Invalid appointment rounds" }
         return RawAppointment(
             id = requireField(id, "id"),
             clientId = requireField(clientId, "clientId"),
@@ -1568,6 +1600,13 @@ class LocalDataTransfer(
             status = resolvedStatus,
             priceCents = priceCents,
             car = car,
+            pickupAtEpochMs = pickupAt,
+            deliveryAtEpochMs = deliveryAt,
+            roundMinutes = roundMinutes,
+            transportFeeCents = transportFee,
+            address = address,
+            pickupNoticeAtEpochMs = pickupNoticeAt,
+            deliveryNoticeAtEpochMs = deliveryNoticeAt,
         )
     }
 
@@ -1780,6 +1819,7 @@ class LocalDataTransfer(
         var paymentMode = defaults.paymentMode
         var pixKey = defaults.pixKey
         var walkInOnly = defaults.walkInOnly
+        var transport = defaults.transport
         while (stream.hasNext()) {
             val fieldName = stream.nextName()
             require(seenKeys.add(fieldName)) { "Duplicate backup field" }
@@ -1799,11 +1839,14 @@ class LocalDataTransfer(
                 "paymentMode" -> if (!skipIfNull(stream)) paymentMode = readStrictString(stream, "paymentMode")
                 "pixKey" -> if (!skipIfNull(stream)) pixKey = readStrictString(stream, "pixKey", allowBlank = true)
                 "walkInOnly" -> if (!skipIfNull(stream)) walkInOnly = readStrictFlag(stream, "walkInOnly")
+                "transport" -> if (!skipIfNull(stream)) transport = readStrictString(stream, "transport", allowBlank = true)
                 else -> stream.skipValue()
             }
         }
         stream.endObject()
         require(requireField(singleton, "singleton") == 1L) { "Invalid conversation preferences identity" }
+        // Horário ilegível viraria promessa errada ao cliente: a cópia é recusada em vez de adivinhar.
+        require(com.barberflow.app.agenda.RoundSettings.read(transport) != null) { "Invalid pickup and delivery settings" }
         // Legacy greeting/invalidInput texts are unused by the robot and stay default; metrics consent is LGPD per-device.
         return ConversationPreferencesEntity(
             singleton = 1,
@@ -1821,6 +1864,7 @@ class LocalDataTransfer(
             paymentMode = paymentMode,
             pixKey = pixKey,
             walkInOnly = walkInOnly,
+            transport = transport,
         ).copy(
             metricsConsent = false,
             greeting = defaults.greeting,

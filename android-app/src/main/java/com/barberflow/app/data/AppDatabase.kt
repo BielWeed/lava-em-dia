@@ -1,5 +1,13 @@
 package com.barberflow.app.data
 
+import com.barberflow.app.agenda.RoundPlanner
+import com.barberflow.app.agenda.RoundSettings
+import com.barberflow.app.agenda.Transport
+import com.barberflow.app.agenda.epochAt
+import com.barberflow.app.agenda.minuteOf
+import com.barberflow.app.agenda.pickupEndsAtEpochMs
+import com.barberflow.app.agenda.roundBlocks
+import com.barberflow.app.agenda.transport
 import androidx.room.*
 import android.content.Context
 import androidx.room.migration.Migration
@@ -43,6 +51,17 @@ data class AppointmentEntity(
     @ColumnInfo(defaultValue = "0") val priceCents: Long = 0,
     /** Carro como aparece na agenda ("HB20 branco"). Vazio = não informado. */
     @ColumnInfo(defaultValue = "''") val car: String = "",
+    /** Busca e entrega: a saída de cada rodada; 0 = o cliente traz (ou retira). */
+    @ColumnInfo(defaultValue = "0") val pickupAtEpochMs: Long = 0,
+    @ColumnInfo(defaultValue = "0") val deliveryAtEpochMs: Long = 0,
+    /** Tempo de ir e voltar combinado na marcação. */
+    @ColumnInfo(defaultValue = "0") val roundMinutes: Int = 0,
+    /** Total das viagens, separado do preço da lavagem. */
+    @ColumnInfo(defaultValue = "0") val transportFeeCents: Long = 0,
+    @ColumnInfo(defaultValue = "''") val address: String = "",
+    /** Quando o dono abriu "Estou indo buscar" e "Estou levando"; 0 = ainda não. */
+    @ColumnInfo(defaultValue = "0") val pickupNoticeAtEpochMs: Long = 0,
+    @ColumnInfo(defaultValue = "0") val deliveryNoticeAtEpochMs: Long = 0,
 )
 
 /**
@@ -51,6 +70,10 @@ data class AppointmentEntity(
  */
 fun effectivePriceCents(appointment: AppointmentEntity, service: ServiceEntity?): Long =
     if (appointment.priceCents > 0L) appointment.priceCents else (service?.priceCents ?: 0L).coerceAtLeast(0L)
+
+/** O que o cliente paga: a lavagem mais a busca e a entrega. */
+fun totalPriceCents(appointment: AppointmentEntity, service: ServiceEntity?): Long =
+    effectivePriceCents(appointment, service) + appointment.transportFeeCents.coerceAtLeast(0L)
 
 @Entity(tableName = "reminders", foreignKeys = [ForeignKey(entity = AppointmentEntity::class,
     parentColumns = ["id"], childColumns = ["appointmentId"], onDelete = ForeignKey.CASCADE)],
@@ -105,7 +128,9 @@ data class ConversationPreferencesEntity(@PrimaryKey val singleton: Int = 1, val
     @ColumnInfo(defaultValue = "'BARBEARIA'") val paymentMode: String = "BARBEARIA",
     @ColumnInfo(defaultValue = "''") val pixKey: String = "",
     /** Só por ordem de chegada: o robô informa preço e horário, sem marcar. */
-    @ColumnInfo(defaultValue = "0") val walkInOnly: Boolean = false) {
+    @ColumnInfo(defaultValue = "0") val walkInOnly: Boolean = false,
+    /** Busca e entrega ([RoundSettings]); vazio = desligado. */
+    @ColumnInfo(defaultValue = "''") val transport: String = "") {
     init {
         require(singleton == 1 && timeoutMinutes in 1..120)
         require(greeting.isNotBlank() && greeting.length <= 240 && invalidInput.isNotBlank() && invalidInput.length <= 240)
@@ -205,6 +230,8 @@ data class ConversationSessionEntity(
     @ColumnInfo(defaultValue = "'BOOK'") val mode: String = "BOOK", val targetAppointmentId: String? = null,
     @ColumnInfo(defaultValue = "''") val car: String = "",
     @ColumnInfo(defaultValue = "''") val carSize: String = "",
+    /** Busca e entrega escolhidas nesta conversa; vazio = não se aplica. */
+    @ColumnInfo(defaultValue = "''") val transport: String = "",
 )
 
 @Dao interface BarberDao {
@@ -369,6 +396,18 @@ data class ConversationSessionEntity(
     suspend fun futureConfirmedAppointmentsWithPrefix(prefix: String, now: Long): List<AppointmentEntity>
     /** A última marcação do cliente que tem o carro anotado: vira a opção "o da última vez". */
     @Query("SELECT * FROM appointments WHERE clientId=:clientId AND car<>'' ORDER BY startsAtEpochMs DESC,id LIMIT 1") suspend fun lastAppointmentWithCar(clientId: String): AppointmentEntity?
+    @Query("SELECT * FROM appointments WHERE clientId=:clientId AND address<>'' ORDER BY startsAtEpochMs DESC,id LIMIT 1") suspend fun lastAppointmentWithAddress(clientId: String): AppointmentEntity?
+    /** Lavagens e rodadas que encostam em [start]..[end]: a busca vem antes da lavagem e a entrega depois. */
+    @Query(
+        "SELECT * FROM appointments WHERE status='CONFIRMED' AND (" +
+            "(startsAtEpochMs < :end AND endsAtEpochMs > :start) OR " +
+            "(pickupAtEpochMs > 0 AND pickupAtEpochMs < :end AND pickupAtEpochMs + roundMinutes * 60000 > :start) OR " +
+            "(deliveryAtEpochMs > 0 AND deliveryAtEpochMs < :end AND deliveryAtEpochMs + roundMinutes * 60000 > :start)) " +
+            "ORDER BY startsAtEpochMs,id",
+    )
+    suspend fun confirmedTouching(start: Long, end: Long): List<AppointmentEntity>
+    @Query("UPDATE appointments SET pickupNoticeAtEpochMs=:at WHERE id=:id AND status='CONFIRMED' AND pickupAtEpochMs>0") suspend fun markPickupNotice(id: String, at: Long): Int
+    @Query("UPDATE appointments SET deliveryNoticeAtEpochMs=:at WHERE id=:id AND status='CONFIRMED' AND deliveryAtEpochMs>0") suspend fun markDeliveryNotice(id: String, at: Long): Int
     @Query("SELECT * FROM professionals WHERE id=:id") suspend fun professional(id: String): ProfessionalEntity?
     @Query("SELECT * FROM clients WHERE id=:id") suspend fun client(id: String): ClientEntity?
     @Query("SELECT * FROM working_hours WHERE professionalId=:id AND dayOfWeek=:day") suspend fun workingHoursFor(id: String, day: Int): List<WorkingHoursEntity>
@@ -449,7 +488,7 @@ data class ConversationSessionEntity(
     ServiceEntity::class, ProfessionalEntity::class, ClientEntity::class, WorkingHoursEntity::class,
     TimeBlockEntity::class, BookingOperationEntity::class, ConversationSessionEntity::class, MessagingBindingEntity::class,
     ConversationPreferencesEntity::class, ConversationMetricsEntity::class, ReminderEntity::class, AuditEventEntity::class,
-    ConversationMenuEntity::class, MessageTemplateEntity::class], version=18, exportSchema=true)
+    ConversationMenuEntity::class, MessageTemplateEntity::class], version=19, exportSchema=true)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun dao(): BarberDao
     abstract fun menus(): ConversationMenuDao
@@ -465,10 +504,24 @@ abstract class AppDatabase : RoomDatabase() {
             val appContext = context.applicationContext ?: context
             instance ?: Room.databaseBuilder(appContext, AppDatabase::class.java, "lava-em-dia.db")
                 .openHelperFactory(BancoDanificado.fabrica)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18).build().also {
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19).build().also {
                     instanceAppContext = appContext
                     instance = it
                 }
+        }
+        /** Busca e entrega. Só colunas novas com valor padrão: o que já estava marcado segue sem busca. */
+        val MIGRATION_18_19 = object : Migration(18, 19) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE appointments ADD COLUMN pickupAtEpochMs INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE appointments ADD COLUMN deliveryAtEpochMs INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE appointments ADD COLUMN roundMinutes INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE appointments ADD COLUMN transportFeeCents INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE appointments ADD COLUMN address TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE appointments ADD COLUMN pickupNoticeAtEpochMs INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE appointments ADD COLUMN deliveryNoticeAtEpochMs INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE conversation_preferences ADD COLUMN transport TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE conversation_sessions ADD COLUMN transport TEXT NOT NULL DEFAULT ''")
+            }
         }
         /** Lava-jato: tamanho do carro no preço, carro na marcação e na conversa, e atendimento só por ordem de chegada. */
         val MIGRATION_17_18 = object : Migration(17, 18) {
@@ -686,6 +739,12 @@ class LocalConversationSettings(private val db: AppDatabase) {
         val current = db.dao().conversationPreferences() ?: ConversationPreferencesEntity()
         db.dao().saveConversationPreferences(current.copy(walkInOnly = enabled))
     }
+    suspend fun saveRounds(settings: RoundSettings) = db.withTransaction {
+        val encoded = settings.encode()
+        requireNotNull(RoundSettings.read(encoded)) { "Configuração de busca e entrega inválida." }
+        val current = db.dao().conversationPreferences() ?: ConversationPreferencesEntity()
+        db.dao().saveConversationPreferences(current.copy(transport = encoded))
+    }
     suspend fun saveBusinessName(name: String): String = db.withTransaction {
         val current = db.dao().conversationPreferences() ?: ConversationPreferencesEntity()
         val normalized = normalizeBusinessName(name)
@@ -701,6 +760,7 @@ class LocalConversationSettings(private val db: AppDatabase) {
                 paymentMode = current.paymentMode,
                 pixKey = current.pixKey,
                 walkInOnly = current.walkInOnly,
+                transport = current.transport,
             ),
         )
     }
@@ -851,15 +911,27 @@ data class ChangeClientResult(
     val cancelledPendingReminder: Boolean get() = cancelledPendingReminders > 0
 }
 
+/** As rodadas de uma marcação que muda de horário. Tudo zerado = o cliente passa a trazer e retirar. */
+data class BookedRounds(
+    val pickupAtEpochMs: Long = 0,
+    val deliveryAtEpochMs: Long = 0,
+    val roundMinutes: Int = 0,
+    val transportFeeCents: Long = 0,
+    val address: String = "",
+)
+
 class BookingStore(private val db: AppDatabase, private val now: () -> Long = System::currentTimeMillis) {
-    suspend fun reserve(value: AppointmentEntity): Boolean = db.withTransaction {
+    /** [ownerDecided]: o dono viu o aviso de rodada cheia e marcou assim mesmo. */
+    suspend fun reserve(value: AppointmentEntity, ownerDecided: Boolean = false): Boolean = db.withTransaction {
         if (value.startsAtEpochMs >= value.endsAtEpochMs || value.status != "CONFIRMED" || value.priceCents < 0L) return@withTransaction false
+        if (!roundsAreSane(value)) return@withTransaction false
         val existing = db.dao().appointment(value.id)
         if (existing != null) {
             val expected = if (value.priceCents == 0L) value.copy(priceCents = existing.priceCents) else value
             return@withTransaction existing == expected
         }
         if (!eligible(value)) return@withTransaction false
+        if (!ownerDecided && !roundsHaveRoom(value)) return@withTransaction false
         if (db.dao().overlapCount(value.professionalId, value.startsAtEpochMs, value.endsAtEpochMs) > 0) false
         else {
             val servicePrice = db.dao().service(value.serviceId)?.priceCents ?: 0L
@@ -891,6 +963,9 @@ class BookingStore(private val db: AppDatabase, private val now: () -> Long = Sy
         expectedStartsAtEpochMs: Long? = null,
         /** Outra vaga para o carro (as vagas são iguais); nulo = fica onde está. */
         professionalId: String? = null,
+        /** As rodadas do horário novo; nulo = ficam as que estão, se ainda servirem. */
+        rounds: BookedRounds? = null,
+        ownerDecided: Boolean = false,
     ): Boolean = db.withTransaction {
         if (operationId.isBlank()) return@withTransaction false
         val operation = BookingOperationEntity(operationId, id, start, end)
@@ -906,8 +981,21 @@ class BookingStore(private val db: AppDatabase, private val now: () -> Long = Sy
         if (expectedStartsAtEpochMs != null && current.startsAtEpochMs != expectedStartsAtEpochMs) return@withTransaction false
         // Já está nesse horário (o robô remarcou um instante antes do toque): não há o que mudar, e mexer cancelaria a
         // confirmação do WhatsApp em espera e os lembretes e duplicaria o histórico. Depois da repetição idempotente acima.
-        if (current.startsAtEpochMs == start && current.endsAtEpochMs == end) return@withTransaction false
-        val next = current.copy(startsAtEpochMs = start, endsAtEpochMs = end, professionalId = professionalId ?: current.professionalId)
+        val moved = current.copy(startsAtEpochMs = start, endsAtEpochMs = end, professionalId = professionalId ?: current.professionalId)
+        val next = if (rounds == null) moved else moved.copy(
+            pickupAtEpochMs = rounds.pickupAtEpochMs,
+            deliveryAtEpochMs = rounds.deliveryAtEpochMs,
+            roundMinutes = rounds.roundMinutes,
+            transportFeeCents = rounds.transportFeeCents,
+            address = rounds.address,
+            // Rodada nova ainda não foi avisada.
+            pickupNoticeAtEpochMs = if (rounds.pickupAtEpochMs == current.pickupAtEpochMs) current.pickupNoticeAtEpochMs else 0,
+            deliveryNoticeAtEpochMs = if (rounds.deliveryAtEpochMs == current.deliveryAtEpochMs) current.deliveryNoticeAtEpochMs else 0,
+        )
+        if (current.startsAtEpochMs == start && current.endsAtEpochMs == end && next.copy(professionalId = current.professionalId) == current) {
+            return@withTransaction false
+        }
+        if (!roundsAreSane(next) || (!ownerDecided && !roundsHaveRoom(next))) return@withTransaction false
         if (!eligible(next, current.endsAtEpochMs - current.startsAtEpochMs) || db.dao().conflicting(next.professionalId, start, end, id) > 0) return@withTransaction false
         db.dao().updateAppointment(next)
         db.dao().recordOperation(operation)
@@ -936,6 +1024,34 @@ class BookingStore(private val db: AppDatabase, private val now: () -> Long = Sy
         ChangeClientResult(changed = true, cancelledPendingReminders = cancelledReminders)
     }
 
+    /** Busca que termina antes da lavagem, entrega que sai depois dela, e endereço para ir. */
+    private fun roundsAreSane(value: AppointmentEntity): Boolean {
+        if (value.pickupAtEpochMs < 0 || value.deliveryAtEpochMs < 0 || value.transportFeeCents < 0) return false
+        if (value.transport == Transport.OWN) return value.transportFeeCents == 0L
+        return value.roundMinutes in RoundSettings.TRIP_OPTIONS && value.address.isNotBlank() &&
+            (value.pickupAtEpochMs == 0L || value.pickupEndsAtEpochMs <= value.startsAtEpochMs) &&
+            (value.deliveryAtEpochMs == 0L || value.deliveryAtEpochMs >= value.endsAtEpochMs)
+    }
+
+    /** Ainda há lugar nas rodadas pedidas? Lido na mesma transação da gravação. */
+    private suspend fun roundsHaveRoom(value: AppointmentEntity): Boolean {
+        if (value.transport == Transport.OWN) return true
+        val dao = db.dao()
+        val zone = try { ZoneId.of(dao.settingsValue()?.timezone ?: "America/Sao_Paulo") } catch (_: java.time.DateTimeException) { return false }
+        val settings = RoundSettings.decode(dao.conversationPreferences()?.transport)
+        if (value.roundMinutes != settings.tripMinutes) return false
+        val date = Instant.ofEpochMilli(value.startsAtEpochMs).atZone(zone).toLocalDate()
+        val dayStart = date.atStartOfDay(zone).toInstant().toEpochMilli()
+        val dayEnd = date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        val others = dao.confirmedTouching(dayStart, dayEnd).filter { it.id != value.id }
+        val planner = RoundPlanner(settings, zone, 0L, listOf(value.professionalId), emptyList(), emptyList(), others)
+        fun free(at: Long, pickup: Boolean): Boolean {
+            val minute = minuteOf(at, zone)
+            return at == 0L || (epochAt(date, minute, zone) == at && planner.hasRoom(date, minute, pickup))
+        }
+        return free(value.pickupAtEpochMs, pickup = true) && free(value.deliveryAtEpochMs, pickup = false)
+    }
+
     private suspend fun eligible(value: AppointmentEntity, bookedDurationMs: Long? = null): Boolean {
         if (value.id.isBlank() || value.startsAtEpochMs >= value.endsAtEpochMs) return false
         val dao = db.dao()
@@ -943,6 +1059,9 @@ class BookingStore(private val db: AppDatabase, private val now: () -> Long = Sy
         if (!service.active || dao.professional(value.professionalId)?.active != true || dao.client(value.clientId) == null) return false
         if (value.endsAtEpochMs - value.startsAtEpochMs != (bookedDurationMs ?: service.durationMinutes * 60_000L)) return false
         if (dao.blocked(value.professionalId, value.startsAtEpochMs, value.endsAtEpochMs) > 0) return false
+        val settings = RoundSettings.decode(dao.conversationPreferences()?.transport)
+        val driving = roundBlocks(settings, dao.confirmedTouching(value.startsAtEpochMs, value.endsAtEpochMs), listOf(value.professionalId), exceptId = value.id)
+        if (driving.any { it.startsAtEpochMs < value.endsAtEpochMs && it.endsAtEpochMs > value.startsAtEpochMs }) return false
         val zone = try { ZoneId.of(dao.settingsValue()?.timezone ?: "America/Sao_Paulo") } catch (_: java.time.DateTimeException) { return false }
         val date = Instant.ofEpochMilli(value.startsAtEpochMs).atZone(zone).toLocalDate()
         return com.barberflow.app.agenda.mergedWorkingHourEpochRanges(

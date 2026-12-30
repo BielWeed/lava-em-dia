@@ -1,0 +1,346 @@
+package com.barberflow.app.ui
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import com.barberflow.app.LocalOperationalExecutionState
+import com.barberflow.app.OperationalExecutionState
+import com.barberflow.app.clientesconversas.ClientesTextos
+import com.barberflow.app.data.ConversationSessionEntity
+import com.barberflow.app.screens.ClientesTela
+import com.barberflow.app.screens.ScreenHost
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import java.util.concurrent.atomic.AtomicInteger
+
+/**
+ * A tela Clientes quando só a leitura das conversas falha (02d): o cartão no alto e a lista continua, sem afirmar nada que
+ * venha das conversas. Fica fora de [ClientesScreenTest] porque o [FreshSandboxRunner] não aguenta classe grande: passando do
+ * cache de sandboxes do Robolectric (3 por SDK), o encerramento da classe falha.
+ */
+@RunWith(FreshSandboxRunner::class)
+@Config(sdk = [34], qualifiers = "w360dp-h800dp-xhdpi")
+class ClientesScreenErroTest : ClientesTelaHarness() {
+
+    /** A leitura das conversas falha com o que já tinha sido lido ainda em mãos (é o pior caso: estado velho não pode valer). */
+    private fun falharConversas() {
+        dados = lerDados().copy(conversationsFailed = true)
+        esperar("a tela de erro apareceu") { texts().contains(ClientesTextos.ERRO_TITULO) }
+    }
+
+    /** André pediu o barbeiro: sem a leitura das conversas a tela não pode saber disso. */
+    private fun semearElencoComPedido() {
+        semearElenco()
+        runBlocking {
+            db.dao().saveConversation(
+                ConversationSessionEntity(conversaAndre.conversationId, andre.id, "HUMAN", null, null, null, null, false, at("09:06"), "k"),
+            )
+        }
+    }
+
+    private fun linhaNaTela(nome: String) = descriptions().single { it.startsWith("$nome, ") }
+
+    @Test
+    fun `a failed read of the conversations shows the 02d card above the clients and the rows claim nothing from conversations`() {
+        semearElencoComPedido()
+        abrirTela()
+        // Lida com sucesso: os números e os estados aparecem e não há erro.
+        mostra("André Souza", "Bruno Lima", ClientesTextos.BOTAO_DEVOLVER)
+        naoMostra(ClientesTextos.ERRO_TITULO, ClientesTextos.ERRO_TENTAR_DE_NOVO)
+        assertTrue("com a leitura boa o filtro tem número", descriptions().any { it.startsWith("Com você, ") })
+        assertTrue(linhaNaTela("André Souza"), ClientesTextos.PEDIU_BARBEIRO in linhaNaTela("André Souza"))
+        val tentativas = AtomicInteger()
+        aoTentarDeNovo = { tentativas.incrementAndGet(); dados = lerDados() }
+        falharConversas()
+        // 1) o cartão fica no alto e os clientes continuam embaixo dele.
+        mostra(ClientesTextos.ERRO_TEXTO, ClientesTextos.ERRO_TENTAR_DE_NOVO, "André Souza", "Bruno Lima")
+        assertTrue("o cartão vem antes da lista", topo(ClientesTextos.ERRO_TITULO) < topo("André Souza"))
+        // As linhas dizem só o que foi lido: nome, telefone e visita. O bloqueio vem dos vínculos.
+        assertEquals("André Souza, (34) 99811-2020, Veio 28 nov", linhaNaTela("André Souza"))
+        assertEquals("Bruno Lima, (34) 99702-3344, Veio 3 dez", linhaNaTela("Bruno Lima"))
+        assertEquals("Renato Dias, (34) 99671-4402", linhaNaTela("Renato Dias"))
+        // A lista é preguiçosa e o cartão é alto: o quarto cliente se acha pela busca.
+        buscar("Rodrigo")
+        assertTrue(linhaNaTela("Rodrigo Alves"), ClientesTextos.BLOQUEADO in linhaNaTela("Rodrigo Alves"))
+        buscar("")
+        naoMostra(ClientesTextos.BOTAO_DEVOLVER, ClientesTextos.PEDIU_BARBEIRO)
+        mostra(ClientesTextos.ROBO_LIGADO)
+        // Anúncio calmo pelo leitor de tela.
+        assertEquals(LiveRegionMode.Polite, nodeWithText(ClientesTextos.ERRO_TITULO).config.getOrNull(SemanticsProperties.LiveRegion))
+        // 2) os filtros continuam, sem número nenhum.
+        assertTrue("o filtro Todos continua", filtroSelecionado("Todos") == true)
+        assertTrue("Com você sem número", descriptions().contains("Com você"))
+        assertTrue("Bloqueados sem número", descriptions().contains("Bloqueados"))
+        assertTrue("nenhum filtro com número", descriptions().none { it.startsWith("Com você, ") || it.startsWith("Bloqueados, ") })
+        // 7) Tentar de novo relê de verdade e tudo volta.
+        clicar(ClientesTextos.ERRO_TENTAR_DE_NOVO)
+        esperar("a lista voltou ao normal") { !texts().contains(ClientesTextos.ERRO_TITULO) }
+        assertEquals(1, tentativas.get())
+        naoMostra(ClientesTextos.ERRO_TENTAR_DE_NOVO)
+        mostra(ClientesTextos.BOTAO_DEVOLVER)
+        assertTrue(linhaNaTela("André Souza"), ClientesTextos.PEDIU_BARBEIRO in linhaNaTela("André Souza"))
+        assertTrue("os números voltaram", descriptions().any { it.startsWith("Com você, ") })
+    }
+
+    @Test
+    fun `search still finds clients while the conversations cannot be read`() {
+        semearElenco()
+        abrirTela()
+        falharConversas()
+        buscar("Bruno")
+        mostra(ClientesTextos.ERRO_TITULO, "Bruno Lima", ClientesTextos.resultadosEm(1, ClientesTextos.FILTRO_TODOS))
+        naoMostra("André Souza")
+    }
+
+    @Test
+    fun `with the read failed Com voce shows only the card and Bloqueados keeps the blocked ones`() {
+        semearElenco()
+        abrirTela()
+        falharConversas()
+        clicar("Com você")
+        mostra(ClientesTextos.ERRO_TITULO)
+        naoMostra("Ninguém esperando você", ClientesTextos.VAZIO_COM_VOCE_TEXTO, "Bruno Lima", "Renato Dias", "Thiago")
+        assertTrue("nenhuma linha", descriptions().none { it.startsWith("Bruno Lima, ") || it.startsWith("Renato Dias, ") })
+        buscar("Bruno")
+        mostra(ClientesTextos.ERRO_TITULO)
+        naoMostra(ClientesTextos.SEM_RESULTADO_TITULO, ClientesTextos.resultadosEm(0, ClientesTextos.FILTRO_COM_VOCE))
+        buscar("")
+        clicar("Bloqueados")
+        mostra(ClientesTextos.ERRO_TITULO, "Rodrigo Alves", "+55 34 98811-0022")
+        naoMostra("André Souza", "Ninguém bloqueado")
+    }
+
+    @Test
+    fun `with the read failed and nobody blocked Bloqueados shows only the card`() {
+        semear(listOf(andre), listOf(conversaAndre))
+        abrirTela()
+        falharConversas()
+        clicar("Bloqueados")
+        mostra(ClientesTextos.ERRO_TITULO)
+        naoMostra("Ninguém bloqueado", "André Souza", ClientesTextos.LINK_BLOQUEAR_DOS_CONTATOS)
+    }
+
+    @Test
+    fun `with the read failed and no registered client only the card shows`() {
+        semear(emptyList(), emptyList())
+        abrirTela()
+        falharConversas()
+        naoMostra("Nenhum cliente ainda", "Cadastrar à mão", ClientesTextos.LINK_TRAZER_DOS_CONTATOS)
+    }
+
+    @Test
+    fun `with no registered clients strangers stay visible with NaoConferido and an open sheet does not close on failure`() {
+        semear(emptyList(), listOf(estranho, thiago))
+        abrirTela()
+        clicar(ClientesTextos.verTodosQueEscreveram(2))
+        mostra("Thiago", "Com você · volta 09:40")
+        tocar(nodeWithDescription(linhaNaTela("Thiago")), "Thiago")
+        mostra(ClientesTextos.STATUS_COM_VOCE_TITULO, ClientesTextos.BOTAO_DEVOLVER)
+
+        falharConversas()
+        esperar("a folha continua aberta com estado não conferido") {
+            texts().contains(ClientesTextos.STATUS_NAO_CONFERIDO_TITULO)
+        }
+        mostra("Thiago", ClientesTextos.STATUS_NAO_CONFERIDO_TITULO, ClientesTextos.STATUS_NAO_CONFERIDO_TEXTO)
+        naoMostra(ClientesTextos.BOTAO_DEVOLVER, ClientesTextos.STATUS_COM_VOCE_TITULO)
+
+        // Fecha a folha para conferir a lista embaixo do cartão 02d.
+        telaVisivel = false
+        settle()
+        telaVisivel = true
+        settle()
+        mostra(ClientesTextos.ERRO_TITULO, "+55 34 99877-1203", ClientesTextos.verTodosQueEscreveram(2))
+        assertTrue("o cartão vem antes de quem escreveu", topo(ClientesTextos.ERRO_TITULO) < topo("+55 34 99877-1203"))
+        clicar(ClientesTextos.verTodosQueEscreveram(2))
+        assertEquals("+55 34 99877-1203, Escreveu há 5 min · não é cliente, 09:05", linhaNaTela("+55 34 99877-1203"))
+        assertEquals("Thiago, Escreveu há 30 min · não é cliente, 08:40", linhaNaTela("Thiago"))
+        naoMostra("Com você · volta 09:40", ClientesTextos.VAZIO_TODOS_TITULO)
+    }
+
+    @Test
+    fun `the detail opened during the failure does not claim a conversation state and does not offer Devolver`() {
+        semearElencoComPedido()
+        abrirTela()
+        falharConversas()
+        for (nome in listOf("André Souza", "Bruno Lima")) {
+            tocar(nodeWithDescription(linhaNaTela(nome)), nome)
+            mostra(ClientesTextos.STATUS_NAO_CONFERIDO_TITULO, ClientesTextos.STATUS_NAO_CONFERIDO_TEXTO)
+            naoMostra(
+                ClientesTextos.BOTAO_DEVOLVER, ClientesTextos.STATUS_RESPONDE_TITULO, ClientesTextos.STATUS_PEDIU_TITULO,
+                ClientesTextos.STATUS_COM_VOCE_TITULO,
+            )
+            // A folha fecha como na troca de aba: a tela sai da composição e volta.
+            telaVisivel = false
+            settle()
+            telaVisivel = true
+            settle()
+        }
+        buscar("Rodrigo")
+        tocar(nodeWithDescription(linhaNaTela("Rodrigo Alves")), "Rodrigo Alves")
+        mostra(ClientesTextos.STATUS_BLOQUEADO_TITULO, ClientesTextos.BOTAO_DESBLOQUEAR)
+    }
+
+    @Test
+    fun `with the robot off for everyone the detail still says the conversation was not checked`() {
+        semearElencoComPedido()
+        robo = robotLigado().copy(paused = true)
+        abrirTela()
+        falharConversas()
+        tocar(nodeWithDescription(linhaNaTela("Bruno Lima")), "Bruno Lima")
+        mostra(ClientesTextos.STATUS_DESLIGADO_TEXTO, "Não deu para conferir a conversa de Bruno agora")
+        naoMostra(ClientesTextos.BOTAO_DEVOLVER, "Quando ligar, Bruno continua com você até 09:58")
+    }
+
+    @Test
+    fun `unexpected exception in Desfazer keeps the undo banner visible for retry`() {
+        semear(listOf(andre), listOf(conversaAndre))
+        abrirTela()
+        tocar(nodeWithDescription(linhaNaTela("André Souza")), "André Souza")
+        clicar(ClientesTextos.BOTAO_BLOQUEAR)
+        clicar(ClientesTextos.BOTAO_BLOQUEAR)
+        esperar("bloqueou André Souza") { binding(conversaAndre.conversationId)?.blocked == true }
+        esperar("faixa Desfazer apareceu") { texts().contains(ClientesTextos.DESFAZER) && !ocupado }
+
+        val sql = db.openHelper.writableDatabase
+        sql.execSQL(
+            """
+            CREATE TRIGGER fail_undo_block
+            BEFORE UPDATE ON messaging_bindings
+            WHEN NEW.blocked = 0
+            BEGIN
+                SELECT RAISE(ABORT, 'falha simulada no desfazer');
+            END
+            """.trimIndent(),
+        )
+        val portao = CompletableDeferred<Unit>()
+        antesDeLiberarHost = portao
+        try {
+            clicar(ClientesTextos.DESFAZER)
+            esperar("erro inesperado foi entregue ao topo") { avisosDoTopo.isNotEmpty() }
+            settle()
+            assertTrue("enquanto ocupado o host mantém a trava ligada", ocupado)
+            portao.complete(Unit)
+            antesDeLiberarHost = null
+            esperar("botão Desfazer reabilitou após falha") {
+                clickableWithText(ClientesTextos.DESFAZER).isEnabled()
+            }
+            mostra(ClientesTextos.bloqueadoAviso("André Souza"), ClientesTextos.DESFAZER)
+            assertTrue("o bloqueio segue ativo após exceção", binding(conversaAndre.conversationId)?.blocked == true)
+        } finally {
+            portao.complete(Unit)
+            antesDeLiberarHost = null
+            sql.execSQL("DROP TRIGGER IF EXISTS fail_undo_block")
+        }
+
+        clicar(ClientesTextos.DESFAZER)
+        esperar("segunda tentativa desfez o bloqueio") { binding(conversaAndre.conversationId)?.blocked == false }
+        esperar("faixa Desfazer sumiu após concluir") { !texts().contains(ClientesTextos.DESFAZER) }
+    }
+
+    @Test
+    fun `undo re-enables when host refuses via inFlight or fails in under a frame`() {
+        semear(listOf(andre), listOf(conversaAndre))
+        dados = lerDados()
+        val executionState = OperationalExecutionState()
+        val token = Any()
+        val fastScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val fastExecute = operationalExecute(
+            scope = fastScope,
+            dispatcher = Dispatchers.Unconfined,
+            onBusyChange = executionState::onBusyChange,
+            onFeedback = { msg, kind -> executionState.deliverFeedback(token, msg, kind) },
+            inFlight = executionState.inFlight,
+        )
+        var fastFail by mutableStateOf(false)
+        var executeCalls = 0
+        try {
+            mostrar {
+                val atuais = dados
+                if (atuais != null) {
+                    CompositionLocalProvider(LocalOperationalExecutionState provides executionState) {
+                        ClientesTela(
+                            db = db,
+                            data = atuais,
+                            host = ScreenHost(
+                                busy = ocupado || executionState.busy,
+                                execute = { bloco ->
+                                    executeCalls += 1
+                                    if (fastFail) {
+                                        fastExecute { throw IllegalStateException("falha rapida") }
+                                    } else if (!executionState.inFlight.get()) {
+                                        val assumiuOcupado = !ocupado
+                                        if (assumiuOcupado) ocupado = true
+                                        escopoTela.launch {
+                                            try {
+                                                runCatching { bloco() }
+                                                    .onSuccess { mensagens += it }
+                                                    .onFailure { avisosDoTopo += it.message.orEmpty() }
+                                            } finally {
+                                                val novos = lerDados()
+                                                withContext(NonCancellable + Dispatchers.Main) {
+                                                    dados = novos
+                                                    if (assumiuOcupado) ocupado = false
+                                                }
+                                            }
+                                        }
+                                    }
+                                },
+                                navigate = {},
+                                onOpenAppointment = {},
+                            ),
+                            robot = robo,
+                            esperarAviso = { relogioDaFaixa(it) },
+                        )
+                    }
+                }
+            }
+            tocar(nodeWithDescription(linhaNaTela("André Souza")), "André Souza")
+            clicar(ClientesTextos.BOTAO_BLOQUEAR)
+            clicar(ClientesTextos.BOTAO_BLOQUEAR)
+            esperar("bloqueou André Souza") { binding(conversaAndre.conversationId)?.blocked == true }
+            esperar("faixa Desfazer apareceu") { texts().contains(ClientesTextos.DESFAZER) && !ocupado }
+
+            executeCalls = 0
+            executionState.inFlight.set(true)
+            try {
+                clicar(ClientesTextos.DESFAZER)
+            } finally {
+                executionState.inFlight.set(false)
+            }
+            settle()
+            assertEquals("toque recusado por inFlight não deve chamar host.execute", 0, executeCalls)
+            assertTrue(
+                "Desfazer precisa reabilitar após recusa por inFlight",
+                clickableWithText(ClientesTextos.DESFAZER).isEnabled(),
+            )
+
+            fastFail = true
+            executeCalls = 0
+            clicar(ClientesTextos.DESFAZER)
+            settle()
+            assertEquals(1, executeCalls)
+            assertTrue(
+                "Desfazer precisa reabilitar após falha em menos de um quadro",
+                clickableWithText(ClientesTextos.DESFAZER).isEnabled(),
+            )
+        } finally {
+            fastScope.cancel()
+        }
+    }
+}

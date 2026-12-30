@@ -1,0 +1,283 @@
+package com.barberflow.app.data
+
+import android.Manifest
+import android.app.Application
+import android.app.Notification
+import android.app.NotificationManager
+import android.content.Context
+import android.database.sqlite.SQLiteException
+import androidx.room.Room
+import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.sqlite.db.SupportSQLiteOpenHelper
+import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
+import androidx.test.core.app.ApplicationProvider
+import com.barberflow.app.LocalDataTransfer
+import com.barberflow.app.messaging.BrokenDisk
+import com.barberflow.app.messaging.RobotAlerts
+import com.barberflow.app.ui.FreshSandboxRunner
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import java.io.File
+import java.util.concurrent.Executors
+
+/** Os limites do guardar: disco que falha, aviso repetido, poda, e o que o "Apagar tudo" leva junto. */
+@RunWith(FreshSandboxRunner::class)
+@Config(sdk = [34])
+class DanoNoBancoBordasTest {
+    private val context: Context get() = ApplicationProvider.getApplicationContext()
+    private val principal: File get() = context.getDatabasePath("lava-em-dia.db")
+    private val marca get() = context.getSharedPreferences("banco_danificado", Context.MODE_PRIVATE)
+    private var aberto: AppDatabase? = null
+
+    @After fun fechar() {
+        aberto?.close()
+    }
+
+    private fun abrir() = AppDatabase.open(context).also { aberto = it }
+
+    private fun nomesGuardados(): List<String> =
+        principal.parentFile?.listFiles { f -> f.name.startsWith("lava-em-dia.db.danificado-") }.orEmpty().map { it.name }.sorted()
+
+    private fun semear() = runBlocking {
+        val db = Room.databaseBuilder(context, AppDatabase::class.java, "lava-em-dia.db").build()
+        db.dao().saveClient(ClientEntity("cli-1", "Cliente Inventado", "(11) 90000-1001"))
+        db.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(TRUNCATE)").use { it.moveToFirst() }
+        db.close()
+    }
+
+    private fun estragarCabecalho(): ByteArray {
+        val bytes = principal.readBytes()
+        val lixo = "ISTO-NAO-E-UM-BANCO ".toByteArray()
+        for (i in 0 until 100) bytes[i] = lixo[i % lixo.size]
+        principal.writeBytes(bytes)
+        return bytes
+    }
+
+    private fun consultar(db: AppDatabase) = runCatching { runBlocking { db.dao().clients().first() } }
+
+    @Test fun `marca que nao grava nao move nem apaga`() {
+        semear()
+        val estragado = estragarCabecalho()
+        val disco = BrokenDisk(marca)
+        disco.breakIt()
+
+        val resultado = consultar(abrir())
+
+        disco.heal()
+        assertTrue("a falha tem de subir para a tela de erro: $resultado", resultado.exceptionOrNull() is SQLiteException)
+        assertArrayEquals(estragado, principal.readBytes())
+        assertTrue(nomesGuardados().isEmpty())
+        assertNull(BancoDanificado.observar(context).value)
+    }
+
+    @Test fun `trocar o nome falhando copia e so depois apaga o original`() {
+        semear()
+        val estragado = estragarCabecalho()
+        BancoDanificado.renomear = { _, _ -> false }
+
+        assertTrue(consultar(abrir()).getOrThrow().isEmpty())
+
+        assertArrayEquals(estragado, File(principal.parentFile, marca.getString("arquivo", "")!!).readBytes())
+    }
+
+    @Test fun `sem trocar o nome nem copiar nada e apagado e a marca permanece pendente`() {
+        semear()
+        val estragado = estragarCabecalho()
+        // O destino vira uma pasta com coisa dentro: a cópia também falha.
+        BancoDanificado.renomear = { _, para -> File(para, "ocupado").apply { parentFile!!.mkdirs() }.createNewFile(); false }
+
+        val resultado = consultar(abrir())
+
+        assertTrue("a falha tem de subir para a tela de erro: $resultado", resultado.exceptionOrNull() is SQLiteException)
+        assertArrayEquals(estragado, principal.readBytes())
+        assertNotNull("depois de desligar o robô e fechar a conexão, a marca não pode sumir", marca.getString("arquivo", null))
+        assertTrue("falha ao mover precisa ficar marcada como pendente", marca.getBoolean("mover_falhou", false))
+        assertNotNull(BancoDanificado.observar(context).value)
+    }
+
+    @Test fun `copiado mas sem conseguir apagar um original tudo volta ao lugar e a marca permanece pendente`() {
+        semear()
+        val estragado = estragarCabecalho()
+        // Um dos arquivos ao lado não sai: vira uma pasta com coisa dentro logo antes da vez dele.
+        BancoDanificado.renomear = { _, _ -> File(principal.path + "-journal/preso").mkdirs(); false }
+
+        val resultado = consultar(abrir())
+
+        assertTrue("a falha tem de subir para a tela de erro: $resultado", resultado.exceptionOrNull() is SQLiteException)
+        assertArrayEquals(estragado, principal.readBytes())
+        assertNotNull("depois de desligar o robô e fechar a conexão, a marca não pode sumir", marca.getString("arquivo", null))
+        assertTrue("falha ao mover precisa ficar marcada como pendente", marca.getBoolean("mover_falhou", false))
+        assertNotNull(BancoDanificado.observar(context).value)
+        assertTrue("a cópia do que voltou não sobra", nomesGuardados().isEmpty())
+    }
+
+    @Test fun `segundo aviso da mesma conexao nao leva o arquivo novo`() {
+        semear()
+        val db = abrir()
+        val conexao = db.openHelper.writableDatabase
+
+        BancoDanificado.guardar(context, conexao)
+        val primeiro = nomesGuardados()
+        assertTrue(consultar(db).getOrThrow().isEmpty())
+        BancoDanificado.guardar(context, conexao)
+
+        assertEquals(primeiro, nomesGuardados())
+        assertTrue(principal.exists())
+    }
+
+    @Test fun `aviso atrasado da conexao velha em outro involucro nao leva o arquivo novo`() {
+        semear()
+        lateinit var guarda: SupportSQLiteOpenHelper.Callback
+        val db = Room.databaseBuilder(context, AppDatabase::class.java, "lava-em-dia.db")
+            .openHelperFactory { c ->
+                guarda = BancoDanificado.Guarda(c.context, c.name, c.callback)
+                FrameworkSQLiteOpenHelperFactory().create(
+                    SupportSQLiteOpenHelper.Configuration.builder(c.context).name(c.name).callback(guarda).build(),
+                )
+            }
+            .build().also { aberto = it }
+        val velha = db.openHelper.writableDatabase
+        guarda.onCorruption(velha)
+        val primeiro = nomesGuardados()
+        assertTrue(consultar(db).getOrThrow().isEmpty())
+        runBlocking { db.dao().saveClient(ClientEntity("cli-2", "Cliente Novo", "(11) 90000-1002")) }
+
+        val outro = object : SupportSQLiteDatabase by velha {}
+        assertFalse("a conexão velha já fechou", outro.isOpen)
+        guarda.onCorruption(outro)
+
+        assertEquals(primeiro, nomesGuardados())
+        assertEquals(listOf("Cliente Novo"), consultar(db).getOrThrow().map { it.name })
+    }
+
+    @Test fun `escolha que nao grava no disco pode ser repetida`() {
+        semear()
+        estragarCabecalho()
+        assertTrue(consultar(abrir()).getOrThrow().isEmpty())
+        val vista = requireNotNull(BancoDanificado.observar(context).value)
+        val disco = BrokenDisk(marca)
+        disco.breakIt()
+
+        assertEquals(BancoDanificado.ResultadoAoTirar.FALHOU_AO_GRAVAR, BancoDanificado.tirar(context, vista))
+        assertEquals("sem gravar, a tela continua", vista, BancoDanificado.observar(context).value)
+
+        disco.heal()
+        assertEquals(BancoDanificado.ResultadoAoTirar.TIROU, BancoDanificado.tirar(context, vista))
+        assertNull("a segunda tentativa tem de valer", BancoDanificado.observar(context).value)
+        assertNull(marca.getString("arquivo", null))
+    }
+
+    @Test fun `tirar com marca diferente devolve NAO_ERA_VISTA e preserva o dano novo`() {
+        semear()
+        estragarCabecalho()
+        assertTrue(consultar(abrir()).getOrThrow().isEmpty())
+        val atual = requireNotNull(BancoDanificado.observar(context).value)
+        val antiga = DanoNoBanco(atual.hora - 10_000L, "lava-em-dia.db.danificado-antigo")
+
+        assertEquals(BancoDanificado.ResultadoAoTirar.NAO_ERA_VISTA, BancoDanificado.tirar(context, antiga))
+        assertEquals(atual, BancoDanificado.observar(context).value)
+        assertEquals(atual.arquivo, marca.getString("arquivo", null))
+    }
+
+    @Test fun `terceira corrupcao mantem so os dois conjuntos mais novos`() {
+        val vistos = mutableListOf<String>()
+        repeat(3) {
+            semear()
+            estragarCabecalho()
+            val db = Room.databaseBuilder(context, AppDatabase::class.java, "lava-em-dia.db")
+                .openHelperFactory(BancoDanificado.fabrica).build()
+            assertTrue(consultar(db).getOrThrow().isEmpty())
+            db.close()
+            vistos += marca.getString("arquivo", "")!!
+            principal.delete()
+            Thread.sleep(5)
+        }
+
+        assertEquals(vistos.takeLast(2), nomesGuardados())
+    }
+
+    @Test fun `na poda fica o conjunto maior, que e o que tem os dados`() {
+        plantarGuardado("lava-em-dia.db.danificado-1000").writeBytes(ByteArray(3_000_000))
+        plantarGuardado("lava-em-dia.db.danificado-2000")
+        semear()
+        estragarCabecalho()
+
+        assertTrue(consultar(abrir()).getOrThrow().isEmpty())
+
+        assertEquals(setOf("lava-em-dia.db.danificado-1000", marca.getString("arquivo", "")!!), nomesGuardados().toSet())
+    }
+
+    @Test fun `o dono e avisado mesmo com o app fechado e o aviso sai quando ele escolhe`() {
+        shadowOf(ApplicationProvider.getApplicationContext<Application>()).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val avisos = shadowOf(context.getSystemService(NotificationManager::class.java))
+        semear()
+        estragarCabecalho()
+
+        consultar(abrir()).getOrThrow()
+
+        val aviso = requireNotNull(avisos.getNotification(RobotAlerts.DATA_DAMAGED_ID))
+        assertEquals("Os dados deste celular se danificaram", aviso.extras.getString(Notification.EXTRA_TITLE))
+        assertEquals("canal que toca", RobotAlerts.CHANNEL_PARADO, aviso.channelId)
+
+        BancoDanificado.reabrirApp = {}
+        BancoDanificado.tirar(context, requireNotNull(BancoDanificado.observar(context).value))
+        assertNull(avisos.getNotification(RobotAlerts.DATA_DAMAGED_ID))
+    }
+
+    @Test fun `banco em memoria segue o comportamento de sempre`() {
+        var recebido = false
+        val helper = BancoDanificado.fabrica.create(
+            SupportSQLiteOpenHelper.Configuration.builder(context).callback(object : SupportSQLiteOpenHelper.Callback(1) {
+                override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) = Unit
+                override fun onUpgrade(db: androidx.sqlite.db.SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+                override fun onOpen(db: androidx.sqlite.db.SupportSQLiteDatabase) { recebido = true }
+            }).build(),
+        )
+        helper.writableDatabase
+
+        assertTrue(recebido)
+        assertTrue(marca.all.isEmpty())
+        helper.close()
+    }
+
+    private fun plantarGuardado(nome: String) = File(principal.parentFile, nome).apply { parentFile!!.mkdirs(); writeText("antigo") }
+
+    @Test fun `apagar tudo leva os arquivos guardados`() = runBlocking {
+        val db = abrir()
+        db.dao().saveClient(ClientEntity("cli-1", "Cliente Inventado", "(11) 90000-1001"))
+        plantarGuardado("lava-em-dia.db.danificado-1000")
+        plantarGuardado("lava-em-dia.db.danificado-1000-wal")
+
+        LocalDataTransfer(db).erase(context)
+
+        assertTrue(nomesGuardados().isEmpty())
+        assertTrue(consultar(db).getOrThrow().isEmpty())
+    }
+
+    @Test fun `apagar tudo nao leva o que nasceu durante a propria limpeza`() = runBlocking {
+        val executor = Executors.newSingleThreadExecutor()
+        plantarGuardado("lava-em-dia.db.danificado-1000")
+        // O executor de transação roda depois de a limpeza começar: é o "nasceu no meio".
+        val db = Room.databaseBuilder(context, AppDatabase::class.java, "lava-em-dia.db")
+            .setQueryExecutor(executor)
+            .setTransactionExecutor { tarefa -> plantarGuardado("lava-em-dia.db.danificado-2000"); executor.execute(tarefa) }
+            .build().also { aberto = it }
+
+        LocalDataTransfer(db).erase(context)
+
+        assertEquals(listOf("lava-em-dia.db.danificado-2000"), nomesGuardados())
+        assertFalse(File(principal.parentFile, "lava-em-dia.db.danificado-1000").exists())
+        executor.shutdown()
+    }
+}

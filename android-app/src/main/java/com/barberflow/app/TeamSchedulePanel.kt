@@ -1,0 +1,1265 @@
+package com.barberflow.app
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import android.content.res.Configuration
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.room.withTransaction
+import com.barberflow.app.agenda.AgendaDatePickerDialog
+import com.barberflow.app.agenda.AgendaTimePickerDialog
+import com.barberflow.app.agenda.agendaNowEpochMs
+import com.barberflow.app.data.*
+import com.barberflow.app.ui.FeedbackNotice
+import com.barberflow.app.ui.askOnScreen
+import com.barberflow.app.ui.estiloSemPartirPalavra
+import com.barberflow.app.ui.finishDespiteRotation
+import com.barberflow.app.ui.rememberOverlayMounted
+import com.barberflow.app.ui.updateScreenAfterSave
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import java.time.*
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import java.util.UUID
+
+private const val CLOCK_REFRESH_MS = 30_000L
+private const val DEFAULT_SCHEDULE_START = 540
+private const val DEFAULT_SCHEDULE_END = 1080
+private const val DEFAULT_LUNCH_START = 720
+private const val DEFAULT_LUNCH_END = 780
+private const val DEFAULT_BLOCK_START = 540
+private const val DEFAULT_BLOCK_END = 1080
+private val dayNames = listOf("Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado", "Domingo")
+private fun clockLabel(minute: Int) = String.format(Locale.forLanguageTag("pt-BR"), "%02d:%02d", minute / 60, minute % 60)
+private val brazilDate = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.forLanguageTag("pt-BR"))
+private const val SCHEDULE_SAVED_MESSAGE = "Jornada salva. Agendamentos existentes foram preservados."
+private const val WORKING_HOURS_REMOVED_MESSAGE = "Horário removido."
+private const val BLOCK_SAVED_NOTICE = "Bloqueio salvo. Confira os agendamentos já marcados."
+
+private fun daysFromMask(mask: Int): Set<Int> =
+    (1..7).filter { mask and (1 shl (it - 1)) != 0 }.toSet()
+
+private fun workingHoursSnapshot(row: WorkingHoursEntity): String =
+    "${row.professionalId}:${row.dayOfWeek}:${row.startMinute}:${row.endMinute}"
+
+private fun parseWorkingHoursSnapshot(snapshot: String?): Triple<Int, Int, Int>? {
+    val parts = snapshot?.split(':') ?: return null
+    if (parts.size < 4) return null
+    val dayOfWeek = parts[parts.size - 3].toIntOrNull()?.takeIf { it in 1..7 } ?: return null
+    val startMinute = parts[parts.size - 2].toIntOrNull() ?: return null
+    val endMinute = parts[parts.size - 1].toIntOrNull() ?: return null
+    return Triple(dayOfWeek, startMinute, endMinute)
+}
+
+private fun scheduleDraftWindowsSignature(
+    professionalId: String,
+    dayMask: Int,
+    start: Int,
+    end: Int,
+    breakStart: Int?,
+    breakEnd: Int?,
+): String {
+    val ranges = if (breakStart != null && breakEnd != null) {
+        listOf(start to breakStart, breakEnd to end)
+    } else {
+        listOf(start to end)
+    }
+    return daysFromMask(dayMask).sorted().flatMap { day ->
+        ranges.map { (from, until) -> "$professionalId:$day:$from:$until" }
+    }.joinToString("|")
+}
+
+private sealed interface PendingScheduleAction {
+    data object None : PendingScheduleAction
+
+    data class SaveBlock(
+        val professionalId: String,
+        val startsAtEpochMs: Long,
+        val endsAtEpochMs: Long,
+        val reason: String,
+        val affectedCount: Int,
+    ) : PendingScheduleAction
+
+    data class SaveDraft(
+        val professionalId: String,
+        val replacingId: String?,
+        val dayMask: Int,
+        val start: Int,
+        val end: Int,
+        val breakStart: Int?,
+        val breakEnd: Int?,
+        val affectedCount: Int,
+    ) : PendingScheduleAction
+
+    data class RemoveWorkingHours(
+        val professionalId: String,
+        val workingHoursId: String,
+        val affectedCount: Int,
+    ) : PendingScheduleAction
+}
+
+private fun PendingScheduleAction.targetProfessionalId(): String? = when (this) {
+    PendingScheduleAction.None -> null
+    is PendingScheduleAction.SaveBlock -> professionalId
+    is PendingScheduleAction.SaveDraft -> professionalId
+    is PendingScheduleAction.RemoveWorkingHours -> professionalId
+}
+
+private val PendingScheduleActionSaver: Saver<PendingScheduleAction, List<Any>> = Saver(
+    save = { action ->
+        when (action) {
+            PendingScheduleAction.None -> arrayListOf()
+            is PendingScheduleAction.SaveBlock -> arrayListOf(
+                "BLOCK",
+                action.professionalId,
+                action.startsAtEpochMs,
+                action.endsAtEpochMs,
+                action.reason,
+                action.affectedCount,
+            )
+            is PendingScheduleAction.SaveDraft -> arrayListOf(
+                "DRAFT",
+                action.professionalId,
+                action.replacingId.orEmpty(),
+                action.dayMask,
+                action.start,
+                action.end,
+                action.breakStart ?: -1,
+                action.breakEnd ?: -1,
+                action.affectedCount,
+            )
+            is PendingScheduleAction.RemoveWorkingHours -> arrayListOf(
+                "REMOVE",
+                action.professionalId,
+                action.workingHoursId,
+                action.affectedCount,
+            )
+        }
+    },
+    restore = { raw ->
+        when (raw.firstOrNull() as? String) {
+            "BLOCK" -> if (raw.size == 6) {
+                val professionalId = raw[1] as? String
+                val startsAt = raw[2] as? Long
+                val endsAt = raw[3] as? Long
+                val reason = raw[4] as? String
+                val affected = raw[5] as? Int
+                if (professionalId != null && startsAt != null && endsAt != null && reason != null && affected != null) {
+                    PendingScheduleAction.SaveBlock(professionalId, startsAt, endsAt, reason, affected)
+                } else PendingScheduleAction.None
+            } else PendingScheduleAction.None
+            "DRAFT" -> if (raw.size == 9) {
+                val professionalId = raw[1] as? String
+                val replacingId = (raw[2] as? String)?.ifEmpty { null }
+                val dayMask = raw[3] as? Int
+                val start = raw[4] as? Int
+                val end = raw[5] as? Int
+                val breakStart = (raw[6] as? Int)?.takeIf { it >= 0 }
+                val breakEnd = (raw[7] as? Int)?.takeIf { it >= 0 }
+                val affected = raw[8] as? Int
+                if (professionalId != null && dayMask != null && start != null && end != null && affected != null) {
+                    PendingScheduleAction.SaveDraft(professionalId, replacingId, dayMask, start, end, breakStart, breakEnd, affected)
+                } else PendingScheduleAction.None
+            } else PendingScheduleAction.None
+            "REMOVE" -> if (raw.size == 4) {
+                val professionalId = raw[1] as? String
+                val workingHoursId = raw[2] as? String
+                val affected = raw[3] as? Int
+                if (professionalId != null && workingHoursId != null && affected != null) {
+                    PendingScheduleAction.RemoveWorkingHours(professionalId, workingHoursId, affected)
+                } else PendingScheduleAction.None
+            } else PendingScheduleAction.None
+            else -> PendingScheduleAction.None
+        }
+    },
+)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun TeamSchedulePanel(
+    db: AppDatabase,
+    professionals: List<ProfessionalEntity>,
+    zone: ZoneId,
+    busy: Boolean,
+    execute: (suspend () -> String) -> Unit,
+    initialProfessionalId: String? = null,
+    onUnsavedChangesChange: (Boolean) -> Unit = {},
+) {
+    val isOverlayActive = rememberOverlayMounted()
+    val executionState = LocalOperationalExecutionState.current
+    val executionFailureSeq = executionState?.failureSeq ?: 0
+    val executionSuccessSeq = executionState?.successSeq ?: 0
+    val readRetryState = remember(db) { mutableIntStateOf(0) }
+    var readFailedAttempt by remember(db) { mutableIntStateOf(-1) }
+    val readRetry = readRetryState.intValue
+    val readError = readFailedAttempt == readRetry
+    val recordReadError: (Int) -> Unit = { attempt ->
+        if (readRetryState.intValue == attempt) {
+            readFailedAttempt = attempt
+        }
+    }
+    val (hoursOrNull, blocks) = key(db, readRetry) {
+        val attempt = readRetry
+        val onError = { recordReadError(attempt) }
+        val hoursState: List<WorkingHoursEntity>? by remember { safeDatabaseFlow({ db.dao().workingHours() }, onError) }.collectAsState(initial = null)
+        val blocksState by remember { safeDatabaseFlow({ db.dao().timeBlocks() }, onError) }.collectAsState(emptyList())
+        hoursState to blocksState
+    }
+    val hoursLoaded = hoursOrNull != null
+    val hours = hoursOrNull.orEmpty()
+    var selected by rememberSaveable(initialProfessionalId) { mutableStateOf(initialProfessionalId.orEmpty()) }
+    var chooser by rememberSaveable { mutableStateOf(false) }
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    // Último valor gravado observado do horário em edição: acompanha troca externa sem apagar ajustes locais nem quebrar rotação.
+    var editingSavedSnapshot by rememberSaveable { mutableStateOf<String?>(null) }
+    var dayMask by rememberSaveable { mutableIntStateOf(0) }
+    var start by rememberSaveable { mutableIntStateOf(DEFAULT_SCHEDULE_START) }
+    var end by rememberSaveable { mutableIntStateOf(DEFAULT_SCHEDULE_END) }
+    var lunch by rememberSaveable { mutableStateOf(false) }
+    var lunchStart by rememberSaveable { mutableIntStateOf(DEFAULT_LUNCH_START) }
+    var lunchEnd by rememberSaveable { mutableIntStateOf(DEFAULT_LUNCH_END) }
+    // Ponto de partida do rascunho: depois de salvar, as mesmas horas ficam prontas para o próximo dia e não contam como mudança.
+    var baseStart by rememberSaveable { mutableIntStateOf(DEFAULT_SCHEDULE_START) }
+    var baseEnd by rememberSaveable { mutableIntStateOf(DEFAULT_SCHEDULE_END) }
+    var baseLunch by rememberSaveable { mutableStateOf(false) }
+    var baseLunchStart by rememberSaveable { mutableIntStateOf(DEFAULT_LUNCH_START) }
+    var baseLunchEnd by rememberSaveable { mutableIntStateOf(DEFAULT_LUNCH_END) }
+    var workingExpanded by rememberSaveable { mutableStateOf(true) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var nowEpochMs by remember { mutableLongStateOf(agendaNowEpochMs()) }
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                nowEpochMs = agendaNowEpochMs()
+                withContext(Dispatchers.Main.immediate) { delay(CLOCK_REFRESH_MS) }
+            }
+        }
+    }
+    val storeZoneLoaded = LocalStoreZoneLoaded.current
+    val today = scheduleToday(zone, nowEpochMs)
+    var dateValue by rememberSaveable { mutableStateOf(today.toString()) }
+    // Enquanto o barbeiro não escolheu outra data, acompanha o "hoje" do fuso salvo
+    // (inclusive na chegada do fuso do banco e na virada da meia-noite).
+    var datePicked by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(zone, today, storeZoneLoaded) {
+        // Sem fuso salvo ainda, o fallback de São Paulo não pode apagar o dia escolhido perto da meia-noite.
+        if (!storeZoneLoaded) return@LaunchedEffect
+        // A data escolhida chegou ou já passou: volta a acompanhar hoje.
+        if (!LocalDate.parse(dateValue).isAfter(today)) datePicked = false
+        if (!datePicked) {
+            val todayText = today.toString()
+            if (dateValue != todayText) {
+                dateValue = todayText
+            }
+        }
+    }
+    var allDay by rememberSaveable { mutableStateOf(true) }
+    var blockStart by rememberSaveable { mutableIntStateOf(DEFAULT_BLOCK_START) }
+    var blockEnd by rememberSaveable { mutableIntStateOf(DEFAULT_BLOCK_END) }
+    var dateDialog by rememberSaveable { mutableStateOf(false) }
+    // Assinaturas do que ESTA tela mandou gravar: se girar no meio, limpa o rascunho assim que o dado chegar do banco.
+    var savingDraftSignature by rememberSaveable { mutableStateOf<String?>(null) }
+    var savingDraftAttemptId by rememberSaveable { mutableStateOf<String?>(null) }
+    var savingDraftFailureSeq by rememberSaveable { mutableIntStateOf(0) }
+    var savingDraftSuccessSeq by rememberSaveable { mutableIntStateOf(0) }
+    var savingBlockSignature by rememberSaveable { mutableStateOf<String?>(null) }
+    var savingBlockAttemptId by rememberSaveable { mutableStateOf<String?>(null) }
+    var savingBlockFailureSeq by rememberSaveable { mutableIntStateOf(0) }
+    var savingBlockSuccessSeq by rememberSaveable { mutableIntStateOf(0) }
+    var pendingAction by rememberSaveable(stateSaver = PendingScheduleActionSaver) {
+        mutableStateOf<PendingScheduleAction>(PendingScheduleAction.None)
+    }
+    fun clearDraftSaveMarker() {
+        savingDraftAttemptId?.let { executionState?.consumeOverlaySaveAborted(it) }
+        savingDraftSignature = null
+        savingDraftAttemptId = null
+    }
+    fun clearBlockSaveMarker() {
+        savingBlockAttemptId?.let { executionState?.consumeOverlaySaveAborted(it) }
+        savingBlockSignature = null
+        savingBlockAttemptId = null
+    }
+    fun resetWorkingDraft() {
+        editing = null
+        editingSavedSnapshot = null
+        dayMask = 0
+        start = baseStart
+        end = baseEnd
+        lunch = baseLunch
+        lunchStart = baseLunchStart
+        lunchEnd = baseLunchEnd
+        clearDraftSaveMarker()
+    }
+    fun workingDraftSaved() {
+        baseStart = start
+        baseEnd = end
+        baseLunch = lunch
+        baseLunchStart = lunchStart
+        baseLunchEnd = lunchEnd
+        resetWorkingDraft()
+    }
+    fun resetBlockDraft() {
+        datePicked = false
+        dateValue = scheduleToday(zone).toString()
+        allDay = true
+        blockStart = DEFAULT_BLOCK_START
+        blockEnd = DEFAULT_BLOCK_END
+        clearBlockSaveMarker()
+    }
+    LaunchedEffect(professionals.map { it.id }, initialProfessionalId) {
+        if (professionals.none { it.id == selected }) {
+            selected = initialProfessionalId?.takeIf { id -> professionals.any { it.id == id } }
+                ?: professionals.firstOrNull()?.id.orEmpty()
+        }
+        val pendingPro = pendingAction.targetProfessionalId()
+        if (professionals.isNotEmpty() && pendingPro != null && pendingPro != selected) {
+            pendingAction = PendingScheduleAction.None
+        }
+    }
+    val editingRow = editing?.let { id ->
+        hours.find { it.id == id && it.professionalId == selected }
+    }
+    LaunchedEffect(hoursLoaded, selected, editing, editingRow) {
+        if (!hoursLoaded || selected.isEmpty()) return@LaunchedEffect
+        val editingId = editing ?: return@LaunchedEffect
+        if (editingRow == null) {
+            resetWorkingDraft()
+            if ((pendingAction as? PendingScheduleAction.SaveDraft)?.replacingId == editingId) {
+                pendingAction = PendingScheduleAction.None
+            }
+        } else {
+            val currentSnapshot = workingHoursSnapshot(editingRow)
+            if (editingSavedSnapshot != currentSnapshot) {
+                dayMask = 1 shl (editingRow.dayOfWeek - 1)
+                start = editingRow.startMinute
+                end = editingRow.endMinute
+                lunch = false
+                lunchStart = DEFAULT_LUNCH_START
+                lunchEnd = DEFAULT_LUNCH_END
+                clearDraftSaveMarker()
+                editingSavedSnapshot = currentSnapshot
+                if ((pendingAction as? PendingScheduleAction.SaveDraft)?.replacingId == editingId) {
+                    pendingAction = PendingScheduleAction.None
+                }
+            }
+        }
+    }
+    LaunchedEffect(
+        hoursLoaded,
+        busy,
+        selected,
+        savingDraftSignature,
+        hours,
+        savingDraftAttemptId,
+        savingDraftFailureSeq,
+        savingDraftSuccessSeq,
+        executionFailureSeq,
+        executionSuccessSeq,
+    ) {
+        val signature = savingDraftSignature ?: return@LaunchedEffect
+        if (busy) return@LaunchedEffect
+        if (executionState != null) {
+            val aborted = savingDraftAttemptId?.let { executionState.consumeOverlaySaveAborted(it) } == true
+            if (aborted) {
+                clearDraftSaveMarker()
+                return@LaunchedEffect
+            }
+            if (executionFailureSeq < savingDraftFailureSeq || executionSuccessSeq < savingDraftSuccessSeq) {
+                savingDraftFailureSeq = executionFailureSeq
+                savingDraftSuccessSeq = executionSuccessSeq
+            } else if (executionFailureSeq != savingDraftFailureSeq && executionSuccessSeq == savingDraftSuccessSeq) {
+                clearDraftSaveMarker()
+                return@LaunchedEffect
+            }
+        }
+        if (!hoursLoaded || selected.isEmpty()) return@LaunchedEffect
+        val expected = signature.split('|').filter { it.isNotEmpty() }
+        val existingSnapshots = hours.mapTo(HashSet()) { workingHoursSnapshot(it) }
+        if (expected.isNotEmpty() && expected.all { it in existingSnapshots }) {
+            workingDraftSaved()
+        }
+    }
+    LaunchedEffect(
+        busy,
+        selected,
+        savingBlockSignature,
+        blocks,
+        savingBlockAttemptId,
+        savingBlockFailureSeq,
+        savingBlockSuccessSeq,
+        executionFailureSeq,
+        executionSuccessSeq,
+    ) {
+        val signature = savingBlockSignature ?: return@LaunchedEffect
+        if (busy) return@LaunchedEffect
+        if (executionState != null) {
+            val aborted = savingBlockAttemptId?.let { executionState.consumeOverlaySaveAborted(it) } == true
+            if (aborted) {
+                clearBlockSaveMarker()
+                return@LaunchedEffect
+            }
+            if (executionFailureSeq < savingBlockFailureSeq || executionSuccessSeq < savingBlockSuccessSeq) {
+                savingBlockFailureSeq = executionFailureSeq
+                savingBlockSuccessSeq = executionSuccessSeq
+            } else if (executionFailureSeq != savingBlockFailureSeq && executionSuccessSeq == savingBlockSuccessSeq) {
+                clearBlockSaveMarker()
+                return@LaunchedEffect
+            }
+        }
+        if (selected.isEmpty()) return@LaunchedEffect
+        if (blocks.any { "${it.professionalId}:${it.startsAtEpochMs}:${it.endsAtEpochMs}" == signature }) {
+            resetBlockDraft()
+        }
+    }
+    // Qualquer ajuste diferente do padrão inicial (ou do horário carregado do banco, na edição) conta como alteração pendente.
+    // Lido aqui, na composição: lido só dentro do SideEffect, mudar um campo não redesenharia este trecho e o aviso não sairia.
+    val unsavedWorking = if (editing != null) {
+        val saved = editingRow?.let { Triple(it.dayOfWeek, it.startMinute, it.endMinute) }
+            ?: parseWorkingHoursSnapshot(editingSavedSnapshot)
+        if (saved != null) {
+            dayMask != (1 shl (saved.first - 1)) ||
+                start != saved.second ||
+                end != saved.third ||
+                lunch
+        } else {
+            dayMask != 0 || start != baseStart || end != baseEnd || lunch
+        }
+    } else {
+        dayMask != 0 ||
+            start != baseStart ||
+            end != baseEnd ||
+            lunch != baseLunch ||
+            (lunch && (lunchStart != baseLunchStart || lunchEnd != baseLunchEnd))
+    }
+    val unsavedBlock = (datePicked && dateValue != today.toString()) || !allDay
+    val unsavedChanges = unsavedWorking || unsavedBlock
+    SideEffect { onUnsavedChangesChange(unsavedChanges) }
+    Text(
+        text = "Horários de atendimento",
+        style = MaterialTheme.typography.titleLarge,
+        modifier = Modifier.semantics { heading() },
+    )
+    if (readError) {
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Não foi possível ler os horários agora. Nada foi apagado.",
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+                OutlinedButton(
+                    enabled = !busy,
+                    onClick = { readRetryState.intValue += 1 },
+                ) { Text("Tentar novamente") }
+            }
+        }
+    }
+    // Dentro do detalhe de um profissional o painel fica preso a ele: um seletor ali deixaria
+    // editar os horários de outra pessoa com o nome errado no topo da tela.
+    if (initialProfessionalId == null) Text("Escolha o profissional para organizar a jornada e as folgas.")
+    if (initialProfessionalId == null) Box {
+        OutlinedButton(enabled = !busy && professionals.isNotEmpty(), onClick = { chooser = true }, modifier = Modifier.fillMaxWidth()) {
+            Text(professionals.find { it.id == selected }?.name ?: "Cadastre um profissional acima")
+        }
+        DropdownMenu(expanded = chooser, onDismissRequest = { chooser = false }) {
+            professionals.forEach { person -> DropdownMenuItem(text = { Text(person.name) }, onClick = {
+                selected = person.id; resetWorkingDraft(); resetBlockDraft(); pendingAction = PendingScheduleAction.None; chooser = false
+            }) }
+        }
+    }
+    ScheduleSection("Jornada semanal", "Marque os dias e selecione os horários", workingExpanded, { workingExpanded = !workingExpanded }) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            dayNames.forEachIndexed { index, day ->
+                FilterChip(selected = dayMask and (1 shl index) != 0, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = day },
+                    onClick = { clearDraftSaveMarker(); dayMask = dayMask xor (1 shl index) }, label = { Text(day.substringBefore('-').take(3)) })
+            }
+        }
+        ScheduleTimePair(
+            first = { ScheduleTime("Abertura", start, !busy) { clearDraftSaveMarker(); start = it } },
+            second = { ScheduleTime("Fechamento", end, !busy, allowEndOfDay = true) { clearDraftSaveMarker(); end = it } },
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .toggleable(
+                    value = lunch,
+                    enabled = !busy,
+                    role = Role.Checkbox,
+                    onValueChange = { clearDraftSaveMarker(); lunch = it },
+                ),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Checkbox(checked = lunch, enabled = !busy, onCheckedChange = null)
+            Text("Tem intervalo?")
+        }
+        if (lunch) ScheduleTimePair(
+            first = { ScheduleTime("Início do intervalo", lunchStart, !busy) { clearDraftSaveMarker(); lunchStart = it } },
+            second = { ScheduleTime("Fim do intervalo", lunchEnd, !busy) { clearDraftSaveMarker(); lunchEnd = it } },
+        )
+        val jornadaFalta = when {
+            selected.isEmpty() -> if (professionals.isEmpty()) {
+                "Cadastre um profissional para salvar."
+            } else {
+                "Escolha um profissional para salvar."
+            }
+            dayMask == 0 -> "Marque pelo menos um dia para salvar."
+            else -> null
+        }
+        if (jornadaFalta != null) {
+            Text(
+                text = jornadaFalta,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Button(
+            enabled = !busy && selected.isNotEmpty() && dayMask != 0,
+            modifier = Modifier.semantics { jornadaFalta?.let { stateDescription = it } },
+            onClick = {
+            if (busy || executionState?.inFlight?.get() == true) return@Button
+            val person = selected
+            val replace = editing
+            val mask = dayMask
+            val from = start
+            val until = end
+            val breakFrom = if (lunch) lunchStart else null
+            val breakUntil = if (lunch) lunchEnd else null
+            val draft = ScheduleDraft(daysFromMask(mask), from, until, breakFrom, breakUntil)
+            val expectedDraftSignature = if (replace == null) {
+                scheduleDraftWindowsSignature(person, mask, from, until, breakFrom, breakUntil).takeIf { sig ->
+                    val existingSnapshots = hours.mapTo(HashSet()) { workingHoursSnapshot(it) }
+                    sig.split('|').any { it.isNotEmpty() && it !in existingSnapshots }
+                }
+            } else {
+                null
+            }
+            val draftAttemptId = if (expectedDraftSignature != null && executionState != null) {
+                UUID.randomUUID().toString()
+            } else {
+                null
+            }
+            clearDraftSaveMarker()
+            savingDraftSignature = expectedDraftSignature
+            savingDraftAttemptId = draftAttemptId
+            savingDraftFailureSeq = executionState?.failureSeq ?: 0
+            savingDraftSuccessSeq = executionState?.successSeq ?: 0
+            execute {
+                val result = try {
+                    // Sobrevive ao giro enquanto grava; na tela recriada, o rascunho limpa quando a jornada chegar do banco.
+                    finishDespiteRotation {
+                        saveScheduleDraftCheckingConflicts(
+                            db = db,
+                            professional = person,
+                            draft = draft,
+                            replacing = replace,
+                            zone = zone,
+                            nowEpochMs = scheduleNowEpochMs(),
+                            force = false,
+                        )
+                    }
+                } catch (error: Exception) {
+                    if (error !is CancellationException) {
+                        draftAttemptId?.let { executionState?.markOverlaySaveAborted(it) }
+                        updateScreenAfterSave(isActive = isOverlayActive) {
+                            if (draftAttemptId != null) executionState?.consumeOverlaySaveAborted(draftAttemptId)
+                            if (savingDraftSignature == expectedDraftSignature && savingDraftAttemptId == draftAttemptId) {
+                                clearDraftSaveMarker()
+                            }
+                        }
+                    }
+                    throw error
+                }
+                when (result) {
+                    is ScheduleSaveResult.NeedsConfirmation -> {
+                        var asked = false
+                        try {
+                            askOnScreen(isActive = isOverlayActive) {
+                                clearDraftSaveMarker()
+                                pendingAction = PendingScheduleAction.SaveDraft(
+                                    professionalId = person,
+                                    replacingId = replace,
+                                    dayMask = mask,
+                                    start = from,
+                                    end = until,
+                                    breakStart = breakFrom,
+                                    breakEnd = breakUntil,
+                                    affectedCount = result.affectedCount,
+                                )
+                                asked = true
+                            }
+                        } finally {
+                            if (!asked) {
+                                draftAttemptId?.let { executionState?.markOverlaySaveAborted(it) }
+                            }
+                        }
+                        ""
+                    }
+                    ScheduleSaveResult.Saved -> {
+                        executionState?.markCommitted()
+                        updateScreenAfterSave(isActive = isOverlayActive) {
+                            workingDraftSaved()
+                        }
+                        SCHEDULE_SAVED_MESSAGE
+                    }
+                }
+            }
+        }) { Text(if (editing == null) "Salvar jornada" else "Salvar alteração") }
+        if (editing != null) TextButton(enabled = !busy, onClick = { resetWorkingDraft(); pendingAction = PendingScheduleAction.None }) { Text("Cancelar edição") }
+        val ownHours = remember(hours, selected) { hours.filter { it.professionalId == selected } }
+        val ownHoursByDay = remember(hours, selected) { ownHours.groupBy { it.dayOfWeek } }
+        if (!readError && ownHours.isEmpty()) Text("Nenhum horário cadastrado ainda.")
+        ownHoursByDay.forEach { (day, rows) ->
+            key(day) {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(dayNames[day-1], style = MaterialTheme.typography.titleSmall)
+                        rows.forEach { row ->
+                            key(row.id) {
+                                Text("${clockLabel(row.startMinute)}–${clockLabel(row.endMinute)}")
+                                FlowRow {
+                                    TextButton(enabled = !busy, onClick = {
+                                        editing = row.id; editingSavedSnapshot = workingHoursSnapshot(row); dayMask = 1 shl (day-1); start = row.startMinute; end = row.endMinute; lunch = false; lunchStart = DEFAULT_LUNCH_START; lunchEnd = DEFAULT_LUNCH_END; clearDraftSaveMarker(); workingExpanded = true
+                                    }) { Text("Editar horário") }
+                                    TextButton(
+                                        enabled = !busy,
+                                        onClick = {
+                                            val person = selected
+                                            val rowId = row.id
+                                            execute {
+                                                val affected = finishDespiteRotation {
+                                                    countAffectedAppointmentsForWorkingHoursRemoval(
+                                                        db = db,
+                                                        professional = person,
+                                                        workingHoursId = rowId,
+                                                        zone = zone,
+                                                        nowEpochMs = scheduleNowEpochMs(),
+                                                    )
+                                                }
+                                                askOnScreen(isActive = isOverlayActive) {
+                                                    pendingAction = PendingScheduleAction.RemoveWorkingHours(
+                                                        professionalId = person,
+                                                        workingHoursId = rowId,
+                                                        affectedCount = affected,
+                                                    )
+                                                }
+                                                ""
+                                            }
+                                        },
+                                    ) { Text("Remover") }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    var blocksExpanded by rememberSaveable { mutableStateOf(false) }
+    ScheduleSection("Folgas e bloqueios", "Dia inteiro ou apenas um período", blocksExpanded, { blocksExpanded = !blocksExpanded }) {
+        OutlinedButton(enabled = !busy, onClick = { dateDialog = true }, modifier = Modifier.fillMaxWidth()) { Text("Data: ${LocalDate.parse(dateValue).format(brazilDate)}") }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .toggleable(
+                    value = allDay,
+                    enabled = !busy,
+                    role = Role.Checkbox,
+                    onValueChange = { clearBlockSaveMarker(); allDay = it },
+                ),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Checkbox(checked = allDay, enabled = !busy, onCheckedChange = null)
+            Text("Dia inteiro")
+        }
+        if (!allDay) ScheduleTimePair(
+            first = { ScheduleTime("Início", blockStart, !busy) { clearBlockSaveMarker(); blockStart = it } },
+            second = { ScheduleTime("Fim", blockEnd, !busy, allowEndOfDay = true) { clearBlockSaveMarker(); blockEnd = it } },
+        )
+        Text("Agendamentos já marcados não são cancelados. Confira a agenda ao criar uma folga.")
+        val bloqueioFalta = when {
+            selected.isNotEmpty() -> null
+            professionals.isEmpty() -> "Cadastre um profissional para salvar."
+            else -> "Escolha um profissional para salvar."
+        }
+        if (bloqueioFalta != null) {
+            Text(
+                text = bloqueioFalta,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Button(
+            enabled = !busy && selected.isNotEmpty(),
+            modifier = Modifier.semantics { bloqueioFalta?.let { stateDescription = it } },
+            onClick = {
+            if (busy || executionState?.inFlight?.get() == true) return@Button
+            val person = selected
+            val date = LocalDate.parse(dateValue)
+            val full = allDay
+            val from = blockStart
+            val to = blockEnd
+            val reason = if (full) "Folga — dia inteiro" else "Bloqueio manual"
+            val expectedBlockSignature = runCatching { scheduleBlockRange(date, zone, full, from, to) }
+                .getOrNull()
+                ?.let { "$person:${it.first}:${it.second}" }
+                ?.takeIf { sig ->
+                    blocks.none { "${it.professionalId}:${it.startsAtEpochMs}:${it.endsAtEpochMs}" == sig }
+                }
+            val blockAttemptId = if (expectedBlockSignature != null && executionState != null) {
+                UUID.randomUUID().toString()
+            } else {
+                null
+            }
+            clearBlockSaveMarker()
+            savingBlockSignature = expectedBlockSignature
+            savingBlockAttemptId = blockAttemptId
+            savingBlockFailureSeq = executionState?.failureSeq ?: 0
+            savingBlockSuccessSeq = executionState?.successSeq ?: 0
+            execute {
+                val (result, range) = try {
+                    val computedRange = scheduleBlockRange(date, zone, full, from, to)
+                    // Sobrevive ao giro enquanto grava; na tela recriada, o rascunho limpa quando o bloqueio chegar do banco.
+                    val saveResult = finishDespiteRotation {
+                        saveTimeBlockCheckingConflicts(
+                            db = db,
+                            professional = person,
+                            startsAtEpochMs = computedRange.first,
+                            endsAtEpochMs = computedRange.second,
+                            reason = reason,
+                            nowEpochMs = scheduleNowEpochMs(),
+                            force = false,
+                        )
+                    }
+                    saveResult to computedRange
+                } catch (error: Exception) {
+                    if (error !is CancellationException) {
+                        blockAttemptId?.let { executionState?.markOverlaySaveAborted(it) }
+                        updateScreenAfterSave(isActive = isOverlayActive) {
+                            if (blockAttemptId != null) executionState?.consumeOverlaySaveAborted(blockAttemptId)
+                            if (savingBlockSignature == expectedBlockSignature && savingBlockAttemptId == blockAttemptId) {
+                                clearBlockSaveMarker()
+                            }
+                        }
+                    }
+                    throw error
+                }
+                when (result) {
+                    is ScheduleSaveResult.NeedsConfirmation -> {
+                        var asked = false
+                        try {
+                            askOnScreen(isActive = isOverlayActive) {
+                                clearBlockSaveMarker()
+                                pendingAction = PendingScheduleAction.SaveBlock(
+                                    professionalId = person,
+                                    startsAtEpochMs = range.first,
+                                    endsAtEpochMs = range.second,
+                                    reason = reason,
+                                    affectedCount = result.affectedCount,
+                                )
+                                asked = true
+                            }
+                        } finally {
+                            if (!asked) {
+                                blockAttemptId?.let { executionState?.markOverlaySaveAborted(it) }
+                            }
+                        }
+                        ""
+                    }
+                    ScheduleSaveResult.Saved -> {
+                        executionState?.markCommitted()
+                        updateScreenAfterSave(isActive = isOverlayActive) {
+                            resetBlockDraft()
+                        }
+                        throw FeedbackNotice(BLOCK_SAVED_NOTICE)
+                    }
+                }
+            }
+        }) { Text("Salvar bloqueio") }
+        val ownBlocks = remember(blocks, selected) { blocks.filter { it.professionalId == selected } }
+        if (!readError && ownBlocks.isEmpty()) Text("Nenhuma folga ou bloqueio cadastrado.")
+        ownBlocks.forEach { block ->
+            key(block.id) {
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp)) {
+                        val from = Instant.ofEpochMilli(block.startsAtEpochMs).atZone(zone)
+                        val to = Instant.ofEpochMilli(block.endsAtEpochMs).atZone(zone)
+                        Text(from.format(brazilDate), style = MaterialTheme.typography.titleSmall)
+                        Text(if (from == from.toLocalDate().atStartOfDay(zone) && to == from.toLocalDate().plusDays(1).atStartOfDay(zone)) "Dia inteiro" else "${from.format(DateTimeFormatter.ofPattern("HH:mm"))} até ${to.format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))}")
+                        ScheduleRemove("Remover bloqueio", "Este período ficará disponível de novo para marcação.", !busy) { execute { finishDespiteRotation { com.barberflow.app.data.removeTimeBlock(db, block) }; "Bloqueio removido." } }
+                    }
+                }
+            }
+        }
+    }
+    if (dateDialog) AgendaDatePickerDialog(
+        initialDate = LocalDate.parse(dateValue),
+        minDate = today,
+        onDismiss = { dateDialog = false },
+        onSelect = { picked ->
+            clearBlockSaveMarker()
+            datePicked = picked != today
+            dateValue = picked.toString()
+            dateDialog = false
+        },
+    )
+    val activePending = pendingAction.takeIf { it.targetProfessionalId() == selected }
+    if (activePending != null) {
+        when (activePending) {
+            PendingScheduleAction.None -> Unit
+            is PendingScheduleAction.RemoveWorkingHours -> if (activePending.affectedCount <= 0) {
+                AlertDialog(
+                    onDismissRequest = { pendingAction = PendingScheduleAction.None },
+                    title = { ScheduleDialogTitleText("Confirmar remoção") },
+                    text = {
+                        Text(
+                            text = "Remover este horário? Os agendamentos existentes serão mantidos.",
+                            modifier = Modifier.verticalScroll(rememberScrollState()),
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(
+                            enabled = !busy,
+                            modifier = Modifier.heightIn(min = 48.dp),
+                            onClick = {
+                                pendingAction = PendingScheduleAction.None
+                                execute {
+                                    val (result, bookingGapWarning) = deleteWorkingHoursCheckingBookingGap(
+                                        db = db,
+                                        professional = activePending.professionalId,
+                                        workingHoursId = activePending.workingHoursId,
+                                        zone = zone,
+                                        nowEpochMs = scheduleNowEpochMs(),
+                                        force = false,
+                                    )
+                                    when (result) {
+                                        is ScheduleSaveResult.NeedsConfirmation -> {
+                                            askOnScreen(isActive = isOverlayActive) {
+                                                pendingAction = activePending.copy(affectedCount = result.affectedCount)
+                                            }
+                                            ""
+                                        }
+                                        ScheduleSaveResult.Saved -> {
+                                            updateScreenAfterSave(isActive = isOverlayActive) {
+                                                if (editing == activePending.workingHoursId) {
+                                                    resetWorkingDraft()
+                                                }
+                                            }
+                                            bookingGapWarning?.let { "$WORKING_HOURS_REMOVED_MESSAGE $it" }
+                                                ?: WORKING_HOURS_REMOVED_MESSAGE
+                                        }
+                                    }
+                                }
+                            },
+                        ) { ScheduleDialogButtonText("Remover") }
+                    },
+                    dismissButton = {
+                        TextButton(
+                            modifier = Modifier.heightIn(min = 48.dp),
+                            onClick = { pendingAction = PendingScheduleAction.None },
+                        ) { ScheduleDialogButtonText("Cancelar") }
+                    },
+                )
+            } else {
+                AlertDialog(
+                    onDismissRequest = { pendingAction = PendingScheduleAction.None },
+                    title = { ScheduleDialogTitleText(scheduleConflictTitle(ScheduleConflictKind.REMOVE_HOURS)) },
+                    text = {
+                        Text(
+                            text = scheduleConflictMessage(ScheduleConflictKind.REMOVE_HOURS, activePending.affectedCount),
+                            modifier = Modifier.verticalScroll(rememberScrollState()),
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(
+                            enabled = !busy,
+                            modifier = Modifier.heightIn(min = 48.dp),
+                            onClick = {
+                                pendingAction = PendingScheduleAction.None
+                                execute {
+                                    val (_, bookingGapWarning) = deleteWorkingHoursCheckingBookingGap(
+                                        db = db,
+                                        professional = activePending.professionalId,
+                                        workingHoursId = activePending.workingHoursId,
+                                        zone = zone,
+                                        nowEpochMs = scheduleNowEpochMs(),
+                                        force = true,
+                                    )
+                                    updateScreenAfterSave(isActive = isOverlayActive) {
+                                        if (editing == activePending.workingHoursId) {
+                                            resetWorkingDraft()
+                                        }
+                                    }
+                                    bookingGapWarning?.let { "$WORKING_HOURS_REMOVED_MESSAGE $it" }
+                                        ?: WORKING_HOURS_REMOVED_MESSAGE
+                                }
+                            },
+                        ) { ScheduleDialogButtonText("Confirmar") }
+                    },
+                    dismissButton = {
+                        TextButton(
+                            modifier = Modifier.heightIn(min = 48.dp),
+                            onClick = { pendingAction = PendingScheduleAction.None },
+                        ) { ScheduleDialogButtonText("Voltar") }
+                    },
+                )
+            }
+
+            is PendingScheduleAction.SaveDraft -> AlertDialog(
+                onDismissRequest = { pendingAction = PendingScheduleAction.None },
+                title = { ScheduleDialogTitleText(scheduleConflictTitle(ScheduleConflictKind.SHORTEN_OR_CHANGE_HOURS)) },
+                text = {
+                    Text(
+                        text = scheduleConflictMessage(ScheduleConflictKind.SHORTEN_OR_CHANGE_HOURS, activePending.affectedCount),
+                        modifier = Modifier.verticalScroll(rememberScrollState()),
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = !busy,
+                        modifier = Modifier.heightIn(min = 48.dp),
+                        onClick = {
+                            pendingAction = PendingScheduleAction.None
+                            val draft = ScheduleDraft(
+                                days = daysFromMask(activePending.dayMask),
+                                start = activePending.start,
+                                end = activePending.end,
+                                breakStart = activePending.breakStart,
+                                breakEnd = activePending.breakEnd,
+                            )
+                            execute {
+                                finishDespiteRotation {
+                                    saveScheduleDraftCheckingConflicts(
+                                        db = db,
+                                        professional = activePending.professionalId,
+                                        draft = draft,
+                                        replacing = activePending.replacingId,
+                                        zone = zone,
+                                        nowEpochMs = scheduleNowEpochMs(),
+                                        force = true,
+                                    )
+                                }
+                                updateScreenAfterSave(isActive = isOverlayActive) {
+                                    workingDraftSaved()
+                                }
+                                SCHEDULE_SAVED_MESSAGE
+                            }
+                        },
+                    ) { ScheduleDialogButtonText("Confirmar") }
+                },
+                dismissButton = {
+                    TextButton(
+                        modifier = Modifier.heightIn(min = 48.dp),
+                        onClick = { pendingAction = PendingScheduleAction.None },
+                    ) { ScheduleDialogButtonText("Voltar") }
+                },
+            )
+
+            is PendingScheduleAction.SaveBlock -> AlertDialog(
+                onDismissRequest = { pendingAction = PendingScheduleAction.None },
+                title = { ScheduleDialogTitleText(scheduleConflictTitle(ScheduleConflictKind.BLOCK)) },
+                text = {
+                    Text(
+                        text = scheduleConflictMessage(ScheduleConflictKind.BLOCK, activePending.affectedCount),
+                        modifier = Modifier.verticalScroll(rememberScrollState()),
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = !busy,
+                        modifier = Modifier.heightIn(min = 48.dp),
+                        onClick = {
+                            if (busy || executionState?.inFlight?.get() == true) return@TextButton
+                            pendingAction = PendingScheduleAction.None
+                            val expectedBlockSignature =
+                                "${activePending.professionalId}:${activePending.startsAtEpochMs}:${activePending.endsAtEpochMs}"
+                                    .takeIf { sig ->
+                                        blocks.none { "${it.professionalId}:${it.startsAtEpochMs}:${it.endsAtEpochMs}" == sig }
+                                    }
+                            val blockAttemptId = if (expectedBlockSignature != null && executionState != null) {
+                                UUID.randomUUID().toString()
+                            } else {
+                                null
+                            }
+                            clearBlockSaveMarker()
+                            savingBlockSignature = expectedBlockSignature
+                            savingBlockAttemptId = blockAttemptId
+                            savingBlockFailureSeq = executionState?.failureSeq ?: 0
+                            savingBlockSuccessSeq = executionState?.successSeq ?: 0
+                            execute {
+                                try {
+                                    finishDespiteRotation {
+                                        saveTimeBlockCheckingConflicts(
+                                            db = db,
+                                            professional = activePending.professionalId,
+                                            startsAtEpochMs = activePending.startsAtEpochMs,
+                                            endsAtEpochMs = activePending.endsAtEpochMs,
+                                            reason = activePending.reason,
+                                            nowEpochMs = scheduleNowEpochMs(),
+                                            force = true,
+                                        )
+                                    }
+                                } catch (error: Exception) {
+                                    if (error !is CancellationException) {
+                                        blockAttemptId?.let { executionState?.markOverlaySaveAborted(it) }
+                                        updateScreenAfterSave(isActive = isOverlayActive) {
+                                            if (blockAttemptId != null) executionState?.consumeOverlaySaveAborted(blockAttemptId)
+                                            if (savingBlockSignature == expectedBlockSignature && savingBlockAttemptId == blockAttemptId) {
+                                                clearBlockSaveMarker()
+                                            }
+                                        }
+                                    }
+                                    throw error
+                                }
+                                executionState?.markCommitted()
+                                updateScreenAfterSave(isActive = isOverlayActive) {
+                                    resetBlockDraft()
+                                }
+                                throw FeedbackNotice(BLOCK_SAVED_NOTICE)
+                            }
+                        },
+                    ) { ScheduleDialogButtonText("Confirmar") }
+                },
+                dismissButton = {
+                    TextButton(
+                        modifier = Modifier.heightIn(min = 48.dp),
+                        onClick = { pendingAction = PendingScheduleAction.None },
+                    ) { ScheduleDialogButtonText("Voltar") }
+                },
+            )
+        }
+    }
+}
+
+@Composable private fun ScheduleSection(title: String, subtitle: String, expanded: Boolean, toggle: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    ElevatedCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            TextButton(
+                onClick = toggle,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics { stateDescription = if (expanded) "Expandido" else "Recolhido" },
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    Text(subtitle, style = MaterialTheme.typography.bodySmall)
+                }
+                Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = null)
+            }
+            if (expanded) content()
+        }
+    }
+}
+
+/**
+ * Dois botões de horário lado a lado; um embaixo do outro em tela estreita, letra grande ou quando alguma palavra do rótulo
+ * partiria ao meio. Só com o limite fixo de letra, "Fechamento" quebrava em 360 dp e 1,15x e o botão escondia a hora.
+ */
+@Composable
+private fun ScheduleTimePair(
+    first: @Composable () -> Unit,
+    second: @Composable () -> Unit,
+) {
+    val estreito = LocalDensity.current.fontScale >= 1.3f || LocalConfiguration.current.screenWidthDp < 360
+    // Um só contêiner para os dois formatos: com dois ramos, girar o celular fechava o seletor de hora aberto.
+    Layout(content = { first(); second() }) { botoes, limites ->
+        val vao = 8.dp.roundToPx()
+        val metade = (limites.maxWidth - vao) / 2
+        // A largura mínima de um texto é a da maior palavra: o rótulo pode ir para a segunda linha, mas nunca partir palavra.
+        val ladoALado = !estreito && botoes.all { it.minIntrinsicWidth(Constraints.Infinity) < metade }
+        val largura = if (ladoALado) metade else limites.maxWidth
+        val medidos = botoes.map { it.measure(Constraints(minWidth = largura, maxWidth = largura)) }
+        val altura = if (ladoALado) medidos.maxOf { it.height } else medidos.sumOf { it.height } + vao * (medidos.size - 1)
+        layout(limites.maxWidth, altura) {
+            var x = 0
+            var y = 0
+            medidos.forEach {
+                it.placeRelative(x, y)
+                if (ladoALado) x += largura + vao else y += it.height + vao
+            }
+        }
+    }
+}
+
+@Composable private fun ScheduleTime(label: String, value: Int, enabled: Boolean, allowEndOfDay: Boolean = false, change: (Int) -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    val compact = LocalDensity.current.fontScale >= 1.3f || LocalConfiguration.current.screenWidthDp < 360
+    OutlinedButton(
+        enabled = enabled,
+        onClick = { open = true },
+        modifier = Modifier.heightIn(min = 48.dp),
+        contentPadding = if (compact) PaddingValues(horizontal = 16.dp, vertical = 10.dp) else ButtonDefaults.ContentPadding,
+    ) {
+        Column {
+            Text(
+                text = label,
+                style = if (compact) MaterialTheme.typography.labelMedium.copy(letterSpacing = 0.sp) else MaterialTheme.typography.labelMedium,
+            )
+            Text(
+                text = clockLabel(value),
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
+    }
+    if (open) {
+        fun minutesOf(picked: LocalTime): Int =
+            (picked.hour * 60 + picked.minute).let { if (allowEndOfDay && it == 0) 1440 else it }
+        AgendaTimePickerDialog(
+            initialTime = LocalTime.of((value / 60) % 24, value % 60),
+            title = label,
+            onDismiss = { open = false },
+            onSelect = { picked ->
+                change(minutesOf(picked))
+                open = false
+            },
+            resultLabel = { clockLabel(minutesOf(it)) },
+        )
+    }
+}
+
+@Composable private fun ScheduleRemove(label: String, detail: String, enabled: Boolean, remove: () -> Unit) {
+    var ask by rememberSaveable { mutableStateOf(false) }
+    TextButton(
+        enabled = enabled,
+        modifier = Modifier.heightIn(min = 48.dp),
+        onClick = { ask = true },
+    ) { Text(label) }
+    if (ask) AlertDialog(
+        onDismissRequest = { ask = false },
+        title = { ScheduleDialogTitleText("Confirmar remoção") },
+        text = { Text(detail, modifier = Modifier.verticalScroll(rememberScrollState())) },
+        confirmButton = {
+            TextButton(
+                enabled = enabled,
+                modifier = Modifier.heightIn(min = 48.dp),
+                onClick = { ask = false; remove() },
+            ) { ScheduleDialogButtonText("Remover") }
+        },
+        dismissButton = {
+            TextButton(
+                modifier = Modifier.heightIn(min = 48.dp),
+                onClick = { ask = false },
+            ) { ScheduleDialogButtonText("Cancelar") }
+        },
+    )
+}
+
+@Composable
+private fun ScheduleDialogTitleText(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    BoxWithConstraints {
+        val density = LocalDensity.current
+        val measurer = rememberTextMeasurer()
+        val baseStyle = LocalTextStyle.current
+        val availablePx = if (constraints.hasBoundedWidth) constraints.maxWidth else Constraints.Infinity
+        val fittedStyle = remember(text, baseStyle, availablePx, density, measurer) {
+            estiloSemPartirPalavra(text, baseStyle, availablePx, measurer)
+        }
+        Text(
+            text = text,
+            style = fittedStyle,
+            modifier = modifier,
+        )
+    }
+}
+
+@Composable
+private fun ScheduleDialogButtonText(text: String) {
+    val density = LocalDensity.current
+    val measurer = rememberTextMeasurer()
+    val baseStyle = LocalTextStyle.current
+    val maxTextWidthDp = (LocalConfiguration.current.screenWidthDp.dp - 112.dp).coerceIn(160.dp, 488.dp)
+    val availablePx = with(density) { maxTextWidthDp.roundToPx() }
+    val fittedStyle = remember(text, baseStyle, availablePx, density, measurer) {
+        estiloSemPartirPalavra(text, baseStyle, availablePx, measurer)
+    }
+    Text(
+        text = text,
+        style = fittedStyle,
+    )
+}
+
+private fun scheduleNowEpochMs(): Long = com.barberflow.app.agenda.agendaNowEpochMs()
+
+/** Remove o horário e verifica na mesma transação se a barbearia ficou sem nenhuma jornada ativa. */
+private suspend fun deleteWorkingHoursCheckingBookingGap(
+    db: AppDatabase,
+    professional: String,
+    workingHoursId: String,
+    zone: ZoneId,
+    nowEpochMs: Long,
+    force: Boolean,
+): Pair<ScheduleSaveResult, String?> = finishDespiteRotation {
+    db.withTransaction {
+        val dao = db.dao()
+        val activeProfessionals = dao.activeProfessionals()
+        val hadHoursBefore = OnboardingProgress.from(
+            services = emptyList(),
+            professionals = activeProfessionals,
+            hours = dao.allWorkingHours(),
+            clients = emptyList(),
+        ).hoursReady
+        val result = deleteWorkingHoursCheckingConflicts(
+            db = db,
+            professional = professional,
+            workingHoursId = workingHoursId,
+            zone = zone,
+            nowEpochMs = nowEpochMs,
+            force = force,
+        )
+        val warning = if (result is ScheduleSaveResult.Saved && hadHoursBefore) {
+            val hasHoursAfter = OnboardingProgress.from(
+                services = emptyList(),
+                professionals = activeProfessionals,
+                hours = dao.allWorkingHours(),
+                clients = emptyList(),
+            ).hoursReady
+            if (!hasHoursAfter) NO_WORKING_HOURS_ROBOT_WARNING else null
+        } else {
+            null
+        }
+        result to warning
+    }
+}
+
+/** "Hoje" no fuso da barbearia, pelo mesmo relógio injetável da Agenda (testes fixam a hora). */
+private fun scheduleToday(zone: ZoneId, nowEpochMs: Long = scheduleNowEpochMs()): LocalDate =
+    Instant.ofEpochMilli(nowEpochMs).atZone(zone).toLocalDate()

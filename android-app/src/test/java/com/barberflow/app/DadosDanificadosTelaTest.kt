@@ -1,0 +1,817 @@
+package com.barberflow.app
+
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.os.Looper
+import android.provider.Settings
+import android.view.View
+import android.view.ViewGroup
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.compose.setContent
+import androidx.activity.result.ActivityResultRegistry
+import androidx.activity.result.ActivityResultRegistryOwner
+import androidx.activity.result.contract.ActivityResultContract
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.core.app.ActivityOptionsCompat
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.InternalComposeUiApi
+import androidx.compose.ui.node.RootForTest
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.barberflow.app.data.AppDatabase
+import com.barberflow.app.data.BancoDanificado
+import com.barberflow.app.data.BotSettingsEntity
+import com.barberflow.app.data.ClientEntity
+import com.barberflow.app.data.initializeStoreTimezoneIfEmpty
+import com.barberflow.app.messaging.BrokenDisk
+import com.barberflow.app.messaging.MessagingSettings
+import com.barberflow.app.ui.FreshSandboxRunner
+import com.barberflow.app.ui.theme.BarberTheme
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ActivityController
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDialog
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.time.Duration
+import java.time.ZoneId
+import java.util.TimeZone
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
+
+class DadosDanificadosTestActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val content = requireNotNull(conteudo)
+        setContent { BarberTheme { content() } }
+    }
+
+    companion object {
+        var conteudo: (@Composable () -> Unit)? = null
+    }
+}
+
+private const val TITULO = "Os dados deste celular se danificaram"
+
+/** A tela que toma o lugar do app quando o arquivo se danifica, e as duas únicas saídas dela. */
+@RunWith(FreshSandboxRunner::class)
+@Config(sdk = [34], qualifiers = "w360dp-h900dp")
+class DadosDanificadosTelaTest {
+    private val context: Context get() = ApplicationProvider.getApplicationContext()
+    private val principal: File get() = context.getDatabasePath("lava-em-dia.db")
+    private val marca get() = context.getSharedPreferences("banco_danificado", Context.MODE_PRIVATE)
+    private var controller: ActivityController<DadosDanificadosTestActivity>? = null
+    private var aberto: AppDatabase? = null
+
+    /** Uma entrada por reabertura pedida: se a marca ainda estava no disco naquele momento. */
+    private val reaberturas = java.util.Collections.synchronizedList(mutableListOf<Boolean>())
+
+    @Before fun preparar() {
+        // Sem isto a barra de progresso anima sem fim e o relógio do Robolectric não devolve o controle com um trabalho em curso.
+        Settings.Global.putFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+        BancoDanificado.reabrirApp = { reaberturas += marca.contains("arquivo") }
+        context.getSharedPreferences("onboarding", Context.MODE_PRIVATE).edit().putBoolean("completed", true).commit()
+    }
+
+    @After fun encerrar() {
+        controller?.let { runCatching { it.pause().stop().destroy() } }
+        shadowOf(Looper.getMainLooper()).idle()
+        DadosDanificadosTestActivity.conteudo = null
+        aberto?.close()
+    }
+
+    private fun abrir() = AppDatabase.open(context).also { aberto = it }
+
+    private fun semear() = runBlocking {
+        val db = Room.databaseBuilder(context, AppDatabase::class.java, "lava-em-dia.db").build()
+        db.dao().saveClient(ClientEntity("antigo", "Cliente Antigo", "(11) 90000-1001"))
+        db.close()
+    }
+
+    private fun estragarCabecalho() {
+        val bytes = principal.readBytes()
+        val lixo = "ISTO-NAO-E-UM-BANCO ".toByteArray()
+        for (i in 0 until 100) bytes[i] = lixo[i % lixo.size]
+        principal.writeBytes(bytes)
+    }
+
+    /** Dano novo com o app no ar: o mesmo ponto que o SQLite chama ao achar o defeito numa conexão aberta. */
+    private fun danificarDeNovo(db: AppDatabase) = BancoDanificado.guardar(context, db.openHelper.writableDatabase)
+
+    private fun appInteiroComDano(): DadosDanificadosTestActivity {
+        semear()
+        estragarCabecalho()
+        val db = abrir()
+        return montar { OperationalApp(db) }.also { it.mostra(TITULO) }
+    }
+
+    private fun montar(content: @Composable () -> Unit): DadosDanificadosTestActivity {
+        DadosDanificadosTestActivity.conteudo = content
+        val started = Robolectric.buildActivity(DadosDanificadosTestActivity::class.java).setup()
+        controller = started
+        assentar()
+        return started.get()
+    }
+
+    private fun assentar() {
+        repeat(3) {
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100))
+            medir()
+        }
+    }
+
+    @OptIn(InternalComposeUiApi::class, ExperimentalComposeUiApi::class)
+    private fun medir() {
+        raizes().forEach { it.measureAndLayoutForTest() }
+    }
+
+    @OptIn(InternalComposeUiApi::class)
+    private fun raizes(): List<RootForTest> {
+        val activity = controller?.get() ?: return emptyList()
+        val janelas = listOf(activity.window.decorView) +
+            ShadowDialog.getShownDialogs().filter { it.isShowing }.mapNotNull { it.window?.decorView }
+        return janelas.filter { it.isAttachedToWindow }.mapNotNull { achar(it) }
+    }
+
+    @OptIn(InternalComposeUiApi::class)
+    private fun achar(view: View): RootForTest? {
+        if (view is RootForTest) return view
+        if (view is ViewGroup) for (i in 0 until view.childCount) achar(view.getChildAt(i))?.let { return it }
+        return null
+    }
+
+    private fun SemanticsNode.arvore(): Sequence<SemanticsNode> = sequence {
+        yield(this@arvore)
+        children.forEach { yieldAll(it.arvore()) }
+    }
+
+    @OptIn(InternalComposeUiApi::class)
+    private fun nos(): List<SemanticsNode> = raizes().flatMap { it.semanticsOwner.rootSemanticsNode.arvore().toList() }
+
+    private fun textos(): List<String> =
+        nos().flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty().map { t -> t.text } }
+
+    private fun esperar(oQue: () -> String, condicao: () -> Boolean) {
+        var tentativas = 0
+        while (!condicao() && tentativas++ < 120) {
+            Thread.sleep(25)
+            assentar()
+        }
+        assertTrue(oQue(), condicao())
+    }
+
+    private fun DadosDanificadosTestActivity.mostra(texto: String) =
+        esperar({ "esperava '$texto'; tem: ${textos()}" }) { textos().any { it.contains(texto) } }
+
+    private fun DadosDanificadosTestActivity.tocar(rotulo: String) {
+        fun botao() = nos().asReversed().firstOrNull { no ->
+            no.config.contains(SemanticsActions.OnClick) &&
+                no.arvore().any { f -> f.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == rotulo } }
+        }
+        esperar({ "sem botão '$rotulo'; tem: ${textos()}" }) { botao() != null }
+        botao()!!.config[SemanticsActions.OnClick].action!!.invoke()
+        assentar()
+    }
+
+    private fun DadosDanificadosTestActivity.escolherArquivo(bytes: ByteArray) {
+        val uri = Uri.parse("content://teste/copia-${bytes.size}.json")
+        shadowOf(context.contentResolver).registerInputStream(uri, ByteArrayInputStream(bytes))
+        tocar("Restaurar uma cópia")
+        val pedido = shadowOf(this).nextStartedActivityForResult
+        shadowOf(this).receiveResult(pedido.intent, Activity.RESULT_OK, Intent().setData(uri))
+        assentar()
+    }
+
+    private fun copiaBoa(): ByteArray = runBlocking {
+        val origem = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
+        origem.dao().saveSettings(BotSettingsEntity())
+        origem.dao().saveClient(ClientEntity("da-copia", "Cliente Da Copia", "(11) 90000-2002"))
+        val saida = ByteArrayOutputStream()
+        LocalDataTransfer(origem).exportToStream(saida, context)
+        origem.close()
+        saida.toByteArray()
+    }
+
+    private fun clientes(db: AppDatabase) = runBlocking { db.dao().clients().first().map { it.name } }
+
+    private fun arquivosGuardados() =
+        principal.parentFile!!.listFiles { f -> f.name.startsWith("lava-em-dia.db.danificado-") }!!.map { it.name }
+
+    @Test fun `dano na abertura mostra a tela propria no lugar do app`() {
+        val tela = appInteiroComDano()
+
+        tela.mostra("O arquivo danificado foi guardado")
+        tela.mostra("Restaurar uma cópia")
+        tela.mostra("Começar do zero")
+        assertFalse(textos().toString(), textos().any { it == "Hoje" })
+    }
+
+    @Test fun `dano com o app aberto troca para a tela`() {
+        val db = abrir()
+        val tela = montar { OperationalApp(db) }
+        tela.mostra("Hoje")
+
+        danificarDeNovo(db)
+
+        tela.mostra(TITULO)
+    }
+
+    @Test fun `comecar do zero pede confirmacao, zera, tira a marca e guarda o arquivo`() {
+        val tela = appInteiroComDano()
+        val db = aberto!!
+        runBlocking { db.dao().saveClient(ClientEntity("sobra", "Sobra Inventada", "(11) 90000-3003")) }
+        val guardados = arquivosGuardados()
+
+        tela.tocar("Começar do zero")
+        tela.mostra("Começar do zero?")
+        assertTrue(marca.contains("arquivo"))
+        tela.tocar("Sim, começar do zero")
+
+        tela.mostra("Hoje")
+        assertTrue(marca.all.isEmpty())
+        assertTrue(clientes(db).isEmpty())
+        assertFalse(MessagingSettings(context).operationalEnabled)
+        assertEquals(guardados, arquivosGuardados())
+    }
+
+    @Test fun `restaurar uma copia traz os dados e tira a marca`() {
+        val bytes = copiaBoa()
+        val tela = appInteiroComDano()
+
+        tela.escolherArquivo(bytes)
+
+        tela.mostra("Hoje")
+        assertTrue(marca.all.isEmpty())
+        assertEquals(listOf("Cliente Da Copia"), clientes(aberto!!))
+        assertFalse(MessagingSettings(context).operationalEnabled)
+        assertEquals(1, arquivosGuardados().size)
+    }
+
+    @Test fun `copia que nao presta mantem a marca sem prometer dados preservados`() {
+        val tela = appInteiroComDano()
+
+        tela.escolherArquivo("isto nao e uma copia".toByteArray())
+
+        tela.mostra("não é uma cópia do Lava em Dia")
+        assertTrue(marca.contains("arquivo"))
+        assertFalse(textos().toString(), textos().any { it.contains("preservados") })
+    }
+
+    @Test fun `copia cortada pela metade usa aviso simples, sem termo tecnico`() {
+        val bytes = copiaBoa()
+        val tela = appInteiroComDano()
+
+        tela.escolherArquivo(bytes.copyOf(bytes.size / 2))
+
+        tela.mostra("Não deu para restaurar essa cópia")
+        assertTrue(marca.contains("arquivo"))
+        assertFalse(textos().toString(), textos().any { it.contains("preservados") || it.contains("corrompido") })
+    }
+
+    private fun telaComSaidas(
+        db: AppDatabase,
+        restaurar: suspend () -> RestoreCompletion = { RestoreCompletion.COMPLETE },
+        zerar: suspend () -> RestoreCompletion = { RestoreCompletion.COMPLETE },
+    ) = montar {
+        val dano by remember { BancoDanificado.observar(context) }.collectAsState()
+        dano?.let { DadosDanificadosTela(db, it, restaurar = { _, _ -> restaurar() }, zerar = { zerar() }) }
+    }
+
+    private fun girar(): DadosDanificadosTestActivity {
+        val girada = requireNotNull(controller).recreate().get()
+        assentar()
+        return girada
+    }
+
+    private fun desligado(rotulo: String) = nos().any { no ->
+        no.config.contains(SemanticsProperties.Disabled) &&
+            no.arvore().any { f -> f.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == rotulo } }
+    }
+
+    @Test fun `girar durante a restauracao nao libera comecar do zero`() {
+        semear()
+        estragarCabecalho()
+        val db = abrir()
+        clientes(db)
+        val solta = CompletableDeferred<Unit>()
+        telaComSaidas(db, restaurar = { solta.await(); RestoreCompletion.COMPLETE }).escolherArquivo(ByteArray(1))
+
+        girar()
+
+        assertTrue("a cópia ainda está entrando; tem: ${textos()}", desligado("Começar do zero") && desligado("Restaurar uma cópia"))
+        solta.complete(Unit)
+        esperar({ "a marca não saiu" }) { !marca.contains("arquivo") }
+    }
+
+    @Test fun `copia ruim avisa mesmo se o celular girou no meio`() {
+        semear()
+        estragarCabecalho()
+        val db = abrir()
+        clientes(db)
+        val solta = CompletableDeferred<Unit>()
+        telaComSaidas(db, restaurar = { solta.await(); error("cópia ruim") }).escolherArquivo(ByteArray(1))
+
+        val girada = girar()
+        solta.complete(Unit)
+
+        girada.mostra("Não deu para restaurar essa cópia")
+        assertFalse("dá para tentar de novo", desligado("Restaurar uma cópia"))
+    }
+
+    @Test fun `novo dano no meio da restauracao mantem a marca`() {
+        semear()
+        estragarCabecalho()
+        val db = abrir()
+        clientes(db)
+        val primeira = marca.getString("arquivo", null)
+        var terminou = false
+        val tela = telaComSaidas(db, restaurar = { danificarDeNovo(db); terminou = true; RestoreCompletion.COMPLETE })
+
+        tela.escolherArquivo(ByteArray(1))
+        esperar({ "a restauração não rodou" }) { terminou }
+        assentar()
+
+        assertTrue(marca.getString("arquivo", null) != null && marca.getString("arquivo", null) != primeira)
+        tela.mostra(TITULO)
+    }
+
+    @Test fun `novo dano no meio do comecar do zero mantem a marca`() {
+        semear()
+        estragarCabecalho()
+        val db = abrir()
+        clientes(db)
+        val primeira = marca.getString("arquivo", null)
+        var terminou = false
+        val tela = telaComSaidas(db, zerar = { danificarDeNovo(db); terminou = true; RestoreCompletion.COMPLETE })
+
+        tela.tocar("Começar do zero")
+        tela.tocar("Sim, começar do zero")
+        esperar({ "o começar do zero não rodou" }) { terminou }
+        assentar()
+
+        assertTrue(marca.getString("arquivo", null) != null && marca.getString("arquivo", null) != primeira)
+        tela.mostra(TITULO)
+    }
+
+    @Test fun `dano com o app aberto reabre o app ao sair, com a marca ja fora do disco`() {
+        val db = abrir()
+        clientes(db)
+        val tela = montar { OperationalApp(db) }
+        tela.mostra("Hoje")
+        danificarDeNovo(db)
+        tela.mostra(TITULO)
+        assertEquals("só reabre depois que a dona escolhe", emptyList<Boolean>(), reaberturas)
+
+        tela.tocar("Começar do zero")
+        tela.tocar("Sim, começar do zero")
+        tela.mostra("Hoje")
+
+        assertEquals("reabre uma vez, já sem a marca", listOf(false), reaberturas)
+    }
+
+    @Test fun `dano achado ao abrir o app nao precisa reabrir e a lista acompanha o que se grava`() {
+        val tela = appInteiroComDano()
+        tela.tocar("Começar do zero")
+        tela.tocar("Sim, começar do zero")
+        tela.mostra("Hoje")
+        assertEquals(emptyList<Boolean>(), reaberturas)
+
+        val db = requireNotNull(aberto)
+        val vistos = AtomicReference<List<String>?>(null)
+        val coleta = CoroutineScope(Dispatchers.IO).launch {
+            db.dao().clients().collect { lista -> vistos.set(lista.map { it.name }) }
+        }
+        esperar({ "o fluxo não emitiu" }) { vistos.get() == emptyList<String>() }
+        runBlocking { db.dao().saveClient(ClientEntity("depois", "Gravado Depois", "(11) 90000-4004")) }
+        esperar({ "o fluxo não viu a gravação nova; tem ${vistos.get()}" }) { vistos.get() == listOf("Gravado Depois") }
+        coleta.cancel()
+    }
+
+    @Test fun `comecar do zero adota fuso do celular, preserva ao cadastrar cliente sem reabrir e nao muda fuso escolhido depois`() {
+        val fusoAnterior = TimeZone.getDefault()
+        try {
+            TimeZone.setDefault(TimeZone.getTimeZone("America/Manaus"))
+            val tela = appInteiroComDano()
+            val db = requireNotNull(aberto)
+
+            tela.tocar("Começar do zero")
+            tela.tocar("Sim, começar do zero")
+            tela.mostra("Hoje")
+
+            runBlocking { db.dao().saveClient(ClientEntity("pos-zero", "Rafael Nunes", "(92) 99111-2233")) }
+            assertEquals("America/Manaus", runBlocking { db.dao().settingsValue()?.timezone })
+
+            // Depois de o dono escolher outro fuso, a adoção não pode sobrescrevê-lo.
+            runBlocking { saveBusinessTimezone(db, ZoneId.of("America/Rio_Branco")) }
+            assertNull(runBlocking { initializeStoreTimezoneIfEmpty(db) })
+            assertEquals("America/Rio_Branco", runBlocking { db.dao().settingsValue()?.timezone })
+        } finally {
+            TimeZone.setDefault(fusoAnterior)
+        }
+    }
+
+    @Test fun `falha ao adotar fuso no comecar do zero nao impede sair da tela nem esconde sucesso`() {
+        val fusoAnterior = TimeZone.getDefault()
+        var dbRef: AppDatabase? = null
+        try {
+            TimeZone.setDefault(TimeZone.getTimeZone("America/Manaus"))
+            val tela = appInteiroComDano()
+            val db = requireNotNull(aberto).also { dbRef = it }
+            db.openHelper.writableDatabase.execSQL(
+                "CREATE TRIGGER reject_bot_settings_insert BEFORE INSERT ON bot_settings BEGIN SELECT RAISE(ABORT, 'disk full'); END",
+            )
+
+            tela.tocar("Começar do zero")
+            tela.tocar("Sim, começar do zero")
+            tela.mostra("Hoje")
+
+            assertTrue(marca.all.isEmpty())
+            assertTrue(clientes(db).isEmpty())
+            assertNull("o gatilho precisou barrar a gravação do fuso", runBlocking { db.dao().settingsValue() })
+            assertFalse(textos().toString(), textos().any { it.contains("Não deu para começar do zero") })
+        } finally {
+            runCatching { dbRef?.openHelper?.writableDatabase?.execSQL("DROP TRIGGER IF EXISTS reject_bot_settings_insert") }
+            TimeZone.setDefault(fusoAnterior)
+        }
+    }
+
+    @Test fun `restaurar uma copia na tela de dano preserva o fuso da copia`() {
+        val fusoAnterior = TimeZone.getDefault()
+        try {
+            TimeZone.setDefault(TimeZone.getTimeZone("America/Manaus"))
+            val bytes = copiaBoa()
+            val tela = appInteiroComDano()
+
+            tela.escolherArquivo(bytes)
+            tela.mostra("Hoje")
+
+            assertEquals("America/Sao_Paulo", runBlocking { requireNotNull(aberto).dao().settingsValue()?.timezone })
+        } finally {
+            TimeZone.setDefault(fusoAnterior)
+        }
+    }
+
+    @Test fun `comecar do zero com limpeza pendente sai da tela, tira a marca e avisa ao entrar no app`() {
+        semear()
+        estragarCabecalho()
+        val db = abrir()
+        clientes(db)
+        val tela = telaComSaidas(db, zerar = { RestoreCompletion.PREFERENCES_CLEANUP_PENDING })
+
+        tela.tocar("Começar do zero")
+        tela.tocar("Sim, começar do zero")
+
+        esperar({ "limpeza pendente não pode prender na tela de dano" }) { !marca.contains("arquivo") }
+        controller?.let { runCatching { it.pause().stop().destroy() } }
+        controller = null
+        val app = montar { OperationalApp(db) }
+        app.mostra(ERASE_PREFERENCES_CLEANUP_NOTICE)
+
+        controller?.let { runCatching { it.pause().stop().destroy() } }
+        controller = null
+        montar { OperationalApp(db) }.mostra("Hoje")
+        assentar()
+        assertFalse("aviso consumido uma vez só", textos().any { it.contains(ERASE_PREFERENCES_CLEANUP_NOTICE) })
+    }
+
+    @Test fun `restaurar uma copia com limpeza pendente tira a marca e avisa ao entrar no app`() {
+        semear()
+        estragarCabecalho()
+        val db = abrir()
+        clientes(db)
+        val tela = telaComSaidas(db, restaurar = { RestoreCompletion.PREFERENCES_CLEANUP_PENDING })
+
+        tela.escolherArquivo(ByteArray(1))
+
+        esperar({ "a marca não saiu" }) { !marca.contains("arquivo") }
+        controller?.let { runCatching { it.pause().stop().destroy() } }
+        controller = null
+        val app = montar { OperationalApp(db) }
+        app.mostra(RESTORE_PREFERENCES_CLEANUP_NOTICE)
+    }
+
+    @Test fun `limpeza pendente com dano aberto persiste o aviso antes de reabrir o app`() {
+        val db = abrir()
+        clientes(db)
+        var avisoNoDiscoAoReabrir = false
+        BancoDanificado.reabrirApp = {
+            val prefsDir = File(context.applicationInfo.dataDir, "shared_prefs")
+            avisoNoDiscoAoReabrir = prefsDir.listFiles().orEmpty().any { file ->
+                file.isFile && runCatching { file.readText().contains(ERASE_PREFERENCES_CLEANUP_NOTICE) }.getOrDefault(false)
+            }
+            reaberturas += marca.contains("arquivo")
+        }
+        val tela = telaComSaidas(db, zerar = { RestoreCompletion.PREFERENCES_CLEANUP_PENDING })
+        danificarDeNovo(db)
+        tela.mostra(TITULO)
+
+        tela.tocar("Começar do zero")
+        tela.tocar("Sim, começar do zero")
+
+        esperar({ "a marca não saiu" }) { !marca.contains("arquivo") && reaberturas.isNotEmpty() }
+        assertEquals(listOf(false), reaberturas)
+        assertTrue("o aviso precisa estar gravado no disco antes de reabrirApp matar o processo", avisoNoDiscoAoReabrir)
+
+        controller?.let { runCatching { it.pause().stop().destroy() } }
+        controller = null
+        val reaberto = montar { OperationalApp(db) }
+        reaberto.mostra(ERASE_PREFERENCES_CLEANUP_NOTICE)
+    }
+
+    @Test fun `novo dano no meio do comecar do zero com limpeza pendente mantem a marca e nao grava aviso`() {
+        semear()
+        estragarCabecalho()
+        val db = abrir()
+        clientes(db)
+        val primeira = marca.getString("arquivo", null)
+        var terminou = false
+        val tela = telaComSaidas(db, zerar = { danificarDeNovo(db); terminou = true; RestoreCompletion.PREFERENCES_CLEANUP_PENDING })
+
+        tela.tocar("Começar do zero")
+        tela.tocar("Sim, começar do zero")
+        esperar({ "o começar do zero não rodou" }) { terminou }
+        esperar({ "o trabalho ainda está em curso" }) { !desligado("Começar do zero") }
+        assentar()
+
+        val nova = BancoDanificado.observar(context).value
+        assertTrue(nova != null && nova.arquivo != primeira)
+        BancoDanificado.tirar(context, requireNotNull(nova))
+        controller?.let { runCatching { it.pause().stop().destroy() } }
+        controller = null
+        montar { OperationalApp(db) }.mostra("Hoje")
+        assentar()
+        assertFalse("não deve avisar quando o dano novo impediu a saída", textos().any { it.contains(ERASE_PREFERENCES_CLEANUP_NOTICE) })
+    }
+
+    @Test fun `duplo toque em restaurar abre um seletor so e destrava em ON_RESUME e no retorno`() {
+        semear()
+        estragarCabecalho()
+        val db = abrir()
+        clientes(db)
+        val aberturas = AtomicInteger(0)
+        var ultimoPedido = -1
+        val registry = object : ActivityResultRegistry() {
+            override fun <I, O> onLaunch(
+                requestCode: Int,
+                contract: ActivityResultContract<I, O>,
+                input: I,
+                options: ActivityOptionsCompat?,
+            ) {
+                ultimoPedido = requestCode
+                aberturas.incrementAndGet()
+            }
+
+            fun responderNulo() {
+                dispatchResult(ultimoPedido, null as Any?)
+            }
+        }
+        val owner = object : ActivityResultRegistryOwner {
+            override val activityResultRegistry: ActivityResultRegistry = registry
+        }
+        val tela = montar {
+            CompositionLocalProvider(LocalActivityResultRegistryOwner provides owner) {
+                val dano by remember { BancoDanificado.observar(context) }.collectAsState()
+                dano?.let { DadosDanificadosTela(db, it) }
+            }
+        }
+
+        tela.tocar("Restaurar uma cópia")
+        tela.tocar("Restaurar uma cópia")
+        assertEquals("segundo toque rapido nao pode abrir outro seletor", 1, aberturas.get())
+
+        requireNotNull(controller).pause()
+        requireNotNull(controller).resume()
+        assentar()
+        tela.tocar("Restaurar uma cópia")
+        assertEquals("ON_RESUME destrava caso o Android nao devolva resultado", 2, aberturas.get())
+
+        registry.responderNulo()
+        assentar()
+        tela.tocar("Restaurar uma cópia")
+        assertEquals("resposta do seletor destrava para nova tentativa", 3, aberturas.get())
+    }
+
+    @Test fun `botao de confirmar comecar do zero fica desabilitado quando uma restauracao entra em curso`() {
+        semear()
+        estragarCabecalho()
+        val db = abrir()
+        clientes(db)
+        val solta = CompletableDeferred<Unit>()
+        var ultimoPedido = -1
+        val registry = object : ActivityResultRegistry() {
+            override fun <I, O> onLaunch(
+                requestCode: Int,
+                contract: ActivityResultContract<I, O>,
+                input: I,
+                options: ActivityOptionsCompat?,
+            ) {
+                ultimoPedido = requestCode
+            }
+
+            fun responderUri(uri: Uri) {
+                dispatchResult(ultimoPedido, uri)
+            }
+        }
+        val owner = object : ActivityResultRegistryOwner {
+            override val activityResultRegistry: ActivityResultRegistry = registry
+        }
+        val tela = montar {
+            CompositionLocalProvider(LocalActivityResultRegistryOwner provides owner) {
+                val dano by remember { BancoDanificado.observar(context) }.collectAsState()
+                dano?.let {
+                    DadosDanificadosTela(
+                        db,
+                        it,
+                        restaurar = { _, _ -> solta.await(); RestoreCompletion.COMPLETE },
+                    )
+                }
+            }
+        }
+
+        tela.tocar("Restaurar uma cópia")
+        requireNotNull(controller).pause()
+        requireNotNull(controller).resume()
+        assentar()
+
+        tela.tocar("Começar do zero")
+        tela.mostra("Começar do zero?")
+        registry.responderUri(Uri.parse("content://teste/atrasado.json"))
+        assentar()
+
+        try {
+            esperar({ "Sim, começar do zero precisa ficar desabilitado enquanto ocupado" }) {
+                desligado("Sim, começar do zero")
+            }
+        } finally {
+            solta.complete(Unit)
+        }
+        esperar({ "a marca não saiu" }) { !marca.contains("arquivo") }
+    }
+
+    @Test fun `falha ao limpar marca no disco ao comecar do zero mostra erro e permite tentar de novo`() {
+        semear()
+        estragarCabecalho()
+        val db = abrir()
+        clientes(db)
+        val disco = BrokenDisk(marca)
+        val tela = telaComSaidas(db, zerar = { RestoreCompletion.COMPLETE })
+
+        disco.breakIt()
+        try {
+            tela.tocar("Começar do zero")
+            tela.tocar("Sim, começar do zero")
+            tela.mostra("Não deu para começar do zero. Tente de novo.")
+            assertTrue("marca continua no disco", marca.contains("arquivo"))
+            assertFalse(desligado("Começar do zero"))
+            assertFalse(desligado("Restaurar uma cópia"))
+        } finally {
+            disco.heal()
+        }
+
+        tela.tocar("Começar do zero")
+        tela.tocar("Sim, começar do zero")
+        esperar({ "segunda tentativa precisa tirar a marca" }) { !marca.contains("arquivo") }
+    }
+
+    @Test fun `falha ao limpar marca no disco ao restaurar mostra erro e permite tentar de novo`() {
+        semear()
+        estragarCabecalho()
+        val db = abrir()
+        clientes(db)
+        val disco = BrokenDisk(marca)
+        val tela = telaComSaidas(db, restaurar = { RestoreCompletion.COMPLETE })
+
+        disco.breakIt()
+        try {
+            tela.escolherArquivo(ByteArray(1))
+            tela.mostra("Não deu para restaurar essa cópia. Tente de novo ou escolha outra.")
+            assertTrue("marca continua no disco", marca.contains("arquivo"))
+            assertFalse(desligado("Restaurar uma cópia"))
+            assertFalse(desligado("Começar do zero"))
+        } finally {
+            disco.heal()
+        }
+
+        tela.escolherArquivo(ByteArray(1))
+        esperar({ "segunda tentativa precisa tirar a marca" }) { !marca.contains("arquivo") }
+    }
+
+    @Test fun `voltar fisico e bloqueado enquanto restauracao ou apagamento esta em curso`() {
+        semear()
+        estragarCabecalho()
+        val db = abrir()
+        clientes(db)
+        val solta = CompletableDeferred<Unit>()
+        val tela = telaComSaidas(
+            db,
+            zerar = { solta.await(); error("falha simulada") },
+        )
+
+        assertFalse("sem acao em curso, BackHandler deve ficar desligado", tela.onBackPressedDispatcher.hasEnabledCallbacks())
+        tela.tocar("Começar do zero")
+        tela.tocar("Sim, começar do zero")
+        try {
+            esperar({ "botoes precisam ficar desabilitados enquanto ocupado" }) {
+                desligado("Restaurar uma cópia") && desligado("Começar do zero")
+            }
+            assertTrue("BackHandler precisa ficar ativo enquanto ocupado", tela.onBackPressedDispatcher.hasEnabledCallbacks())
+            tela.onBackPressedDispatcher.onBackPressed()
+            assentar()
+            assertFalse("voltar fisico nao pode fechar a tela enquanto ocupado", tela.isFinishing)
+            tela.mostra(TITULO)
+        } finally {
+            solta.complete(Unit)
+        }
+        tela.mostra("Não deu para começar do zero. Tente de novo.")
+        assertFalse("BackHandler deve desligar assim que a acao termina", tela.onBackPressedDispatcher.hasEnabledCallbacks())
+    }
+
+    @Test fun `botao voltar do dialogo comecar do zero fica desabilitado enquanto restauracao esta em curso`() {
+        semear()
+        estragarCabecalho()
+        val db = abrir()
+        clientes(db)
+        val solta = CompletableDeferred<Unit>()
+        var ultimoPedido = -1
+        val registry = object : ActivityResultRegistry() {
+            override fun <I, O> onLaunch(
+                requestCode: Int,
+                contract: ActivityResultContract<I, O>,
+                input: I,
+                options: ActivityOptionsCompat?,
+            ) {
+                ultimoPedido = requestCode
+            }
+
+            fun responderUri(uri: Uri) {
+                dispatchResult(ultimoPedido, uri)
+            }
+        }
+        val owner = object : ActivityResultRegistryOwner {
+            override val activityResultRegistry: ActivityResultRegistry = registry
+        }
+        val tela = montar {
+            CompositionLocalProvider(LocalActivityResultRegistryOwner provides owner) {
+                val dano by remember { BancoDanificado.observar(context) }.collectAsState()
+                dano?.let {
+                    DadosDanificadosTela(
+                        db,
+                        it,
+                        restaurar = { _, _ -> solta.await(); RestoreCompletion.COMPLETE },
+                    )
+                }
+            }
+        }
+
+        tela.tocar("Restaurar uma cópia")
+        requireNotNull(controller).pause()
+        requireNotNull(controller).resume()
+        assentar()
+
+        tela.tocar("Começar do zero")
+        tela.mostra("Começar do zero?")
+        registry.responderUri(Uri.parse("content://teste/atrasado-voltar.json"))
+        assentar()
+
+        try {
+            esperar({ "botao Voltar do dialogo precisa ficar desabilitado enquanto ocupado" }) {
+                desligado("Voltar") && desligado("Sim, começar do zero")
+            }
+            tela.onBackPressedDispatcher.onBackPressed()
+            assentar()
+            assertFalse("voltar fisico nao pode fechar a Activity enquanto ocupado", tela.isFinishing)
+            tela.mostra("Começar do zero?")
+        } finally {
+            solta.complete(Unit)
+        }
+        esperar({ "a marca não saiu" }) { !marca.contains("arquivo") }
+    }
+}

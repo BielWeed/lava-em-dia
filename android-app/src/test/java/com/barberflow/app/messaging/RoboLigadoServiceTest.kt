@@ -1,0 +1,727 @@
+package com.barberflow.app.messaging
+
+import android.Manifest
+import android.app.ForegroundServiceStartNotAllowedException
+import android.app.InvalidForegroundServiceTypeException
+import android.app.MissingForegroundServiceTypeException
+import android.app.Notification
+import android.app.NotificationManager
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import com.barberflow.app.activation.ActivationController
+import com.barberflow.app.activation.ActivationRuntime
+import com.barberflow.app.activation.ActivationStorageException
+import com.barberflow.app.activation.ActivationStore
+import com.barberflow.app.licensing.LicenseVerifier
+import java.util.UUID
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLog
+
+/**
+ * O modo "robô ligado" (spec B). O risco: um serviço em primeiro plano que não chama startForeground a tempo MATA O
+ * PROCESSO INTEIRO, e com ele o robô. Por isso o teste que importa é o da ordem.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class RoboLigadoServiceTest {
+    private val context: Context get() = RuntimeEnvironment.getApplication()
+    private val manager: NotificationManager get() = context.getSystemService(NotificationManager::class.java)
+    private val originalEnabled = KeepAlive.enabled
+    private val originalStarter = KeepAlive.starter
+    private val originalLicense = robotLicenseProvider
+    private val originalForeground = RoboLigadoService.foregroundStarter
+    private val originalBackground = RoboLigadoService.background
+    private val originalStopper = RoboLigadoService.stopper
+    private val originalClock = KeepAlive.clock
+
+    @Before fun configured() {
+        context.getSharedPreferences("messaging_safety", Context.MODE_PRIVATE).edit().clear().commit()
+        context.getSharedPreferences("robot_watch", Context.MODE_PRIVATE).edit().clear().commit()
+        KeepAlive.resetPendingForTest()
+        MessagingSettings(context).apply { operationalEnabled = true; paused = false }
+        KeepAlive.enabled = { true }
+        robotLicenseProvider = { true }
+        RoboLigadoService.background = { it.run() }
+        shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    @After fun restore() {
+        KeepAlive.enabled = originalEnabled
+        KeepAlive.starter = originalStarter
+        robotLicenseProvider = originalLicense
+        RoboLigadoService.foregroundStarter = originalForeground
+        RoboLigadoService.background = originalBackground
+        RoboLigadoService.stopper = originalStopper
+        KeepAlive.clock = originalClock
+        ActivationRuntime.resetForTest()
+    }
+
+    private fun service(): Service = Robolectric.buildService(RoboLigadoService::class.java).create().get()
+
+    // ---------- o serviço ----------
+
+    @Test fun `startForeground is called with the specialUse type and the service is sticky`() {
+        val service = service()
+        val result = service.onStartCommand(Intent(), 0, 1)
+        assertEquals(Service.START_STICKY, result)
+        assertEquals(RoboLigadoService.NOTIFICATION_ID, shadowOf(service).lastForegroundNotificationId)
+        assertEquals(ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE, service.foregroundServiceType)
+        assertFalse("segue de pé: está configurado e com licença", shadowOf(service).isStoppedBySelf)
+    }
+
+    @Test fun `notification is silent, minimal importance, fixed text, and its id is not the alert id`() {
+        val service = service()
+        service.onStartCommand(Intent(), 0, 1)
+        val notification: Notification = requireNotNull(shadowOf(service).lastForegroundNotification)
+        assertEquals("robo_ligado", notification.channelId)
+        assertEquals("Mantém o robô do WhatsApp pronto para responder.", RoboLigadoService.TEXT)
+        assertEquals(RoboLigadoService.TEXT, notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString())
+        val channel = requireNotNull(manager.getNotificationChannel("robo_ligado"))
+        assertEquals(NotificationManager.IMPORTANCE_MIN, channel.importance)
+        assertNotEquals("o aviso do dono é outra notificação", RobotAlerts.NOTIFICATION_ID, RoboLigadoService.NOTIFICATION_ID)
+    }
+
+    @Test fun `startForeground is the FIRST thing, before any check of settings or license`() {
+        val order = mutableListOf<String>()
+        RoboLigadoService.foregroundStarter = { svc, id, notification, type ->
+            order += "startForeground"
+            androidx.core.app.ServiceCompat.startForeground(svc, id, notification, type)
+        }
+        robotLicenseProvider = { order += "licença"; true }
+        service().onStartCommand(Intent(), 0, 1)
+        assertEquals("startForeground", order.first())
+        assertEquals(1, order.count { it == "startForeground" })
+    }
+
+    @Test fun `even when it is going to quit, startForeground is still called first`() {
+        // O pior caso do prazo de 5 s: o app foi desconfigurado entre pedir o serviço e o serviço subir.
+        MessagingSettings(context).clearLocalData()
+        val order = mutableListOf<String>()
+        RoboLigadoService.foregroundStarter = { svc, id, notification, type ->
+            order += "startForeground"
+            androidx.core.app.ServiceCompat.startForeground(svc, id, notification, type)
+        }
+        val service = service()
+        service.onStartCommand(Intent(), 0, 1)
+        assertEquals(listOf("startForeground"), order)
+        assertTrue("depois de cumprir o prazo, para sozinho", shadowOf(service).isStoppedBySelf)
+        assertTrue(shadowOf(service).isForegroundStopped)
+    }
+
+    @Test fun `works without the POST_NOTIFICATIONS permission`() {
+        shadowOf(RuntimeEnvironment.getApplication()).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val service = service()
+        val result = service.onStartCommand(Intent(), 0, 1)
+        assertEquals(Service.START_STICKY, result)
+        assertNotNull(shadowOf(service).lastForegroundNotification)
+        assertFalse(shadowOf(service).isStoppedBySelf)
+    }
+
+    @Test fun `a background start exception is swallowed, recorded for the next app open, and the service gives up`() {
+        val failures = listOf(
+            ForegroundServiceStartNotAllowedException("app em segundo plano"),
+            SecurityException("sem permissão do tipo"),
+            IllegalStateException("não pode agora"),
+        )
+        for (failure in failures) {
+            RoboLigadoService.foregroundStarter = { _, _, _, _ -> throw failure }
+            val service = service()
+            val result = service.onStartCommand(Intent(), 0, 1)
+            assertEquals("${failure.javaClass.simpleName}: não tenta de novo sozinho", Service.START_NOT_STICKY, result)
+            assertTrue(shadowOf(service).isStoppedBySelf)
+            assertNotNull(RobotWatchState(context).keepAliveFailure)
+            RobotWatchState(context).clearKeepAliveFailure()
+        }
+    }
+
+    @Test fun `stops itself right after startForeground when the license is gone`() {
+        robotLicenseProvider = { false }
+        var entered = 0
+        RoboLigadoService.foregroundStarter = { svc, id, notification, type ->
+            entered++
+            androidx.core.app.ServiceCompat.startForeground(svc, id, notification, type)
+        }
+        val service = service()
+        service.onStartCommand(Intent(), 0, 1)
+        assertEquals("entrou em primeiro plano antes de sair", 1, entered)
+        assertTrue(shadowOf(service).isStoppedBySelf)
+        assertTrue(shadowOf(service).isForegroundStopped)
+    }
+
+    // ---------- parar sem derrubar um início mais novo (Opus 3 / Gemini 5) ----------
+
+    @Test fun `the self-stop after the license check uses the startId of the start that asked for the check`() {
+        robotLicenseProvider = { false }
+        val seen = mutableListOf<Int>()
+        RoboLigadoService.stopper = { _, startId -> seen += startId; true }
+        val service = service()
+        service.onStartCommand(Intent(), 0, 7)
+        assertEquals("stopSelfResult(startId), nunca stopSelf() cego", listOf(7), seen)
+        assertTrue("parou mesmo: tira o primeiro plano", shadowOf(service).isForegroundStopped)
+    }
+
+    @Test fun `when a newer start already arrived the old check neither stops the service nor drops its foreground`() {
+        robotLicenseProvider = { false }
+        RoboLigadoService.stopper = { _, _ -> false } // o Android diz: há um início mais novo na fila
+        val service = service()
+        service.onStartCommand(Intent(), 0, 1)
+        assertFalse("o início novo não pode ser derrubado", shadowOf(service).isStoppedBySelf)
+        assertFalse("nem perder o primeiro plano que ele acabou de pedir", shadowOf(service).isForegroundStopped)
+    }
+
+    @Test fun `a refused startForeground also gives up through the startId`() {
+        RoboLigadoService.foregroundStarter = { _, _, _, _ -> throw IllegalStateException("não pode agora") }
+        val seen = mutableListOf<Int>()
+        RoboLigadoService.stopper = { _, startId -> seen += startId; true }
+        val result = service().onStartCommand(Intent(), 0, 3)
+        assertEquals(Service.START_NOT_STICKY, result)
+        assertEquals(listOf(3), seen)
+    }
+
+    @Test fun `with the default stopper the service really stops itself when the license is gone`() {
+        robotLicenseProvider = { false }
+        val service = service()
+        service.onStartCommand(Intent(), 0, 5)
+        assertTrue(shadowOf(service).isStoppedBySelf)
+    }
+
+    // ---------- parar enquanto um início está pendente (Gemini 5-A) ----------
+
+    @Test fun `stop does not call stopService while a start is still waiting for startForeground, and the service stops itself later`() {
+        recordStarts()
+        KeepAlive.start(context)
+        assertTrue(KeepAlive.isStartPending())
+
+        robotLicenseProvider = { false } // a licença acabou entre pedir e o serviço subir
+        KeepAlive.stop(context)
+        assertNull("stopService antes do startForeground derruba o processo no Android 10 e 11", shadowOf(RuntimeEnvironment.getApplication()).nextStoppedService)
+
+        val service = service()
+        service.onStartCommand(Intent(), 0, 1)
+        assertFalse("o serviço entrou em primeiro plano: não há mais início pendente", KeepAlive.isStartPending())
+        assertTrue("e ele mesmo se desliga porque a licença acabou", shadowOf(service).isStoppedBySelf)
+    }
+
+    @Test fun `stop works again once the service entered foreground`() {
+        recordStarts()
+        KeepAlive.start(context)
+        service().onStartCommand(Intent(), 0, 1)
+        KeepAlive.stop(context)
+        assertNotNull(shadowOf(RuntimeEnvironment.getApplication()).nextStoppedService)
+    }
+
+    @Test fun `a start that was refused leaves nothing pending, and a pending mark does not live forever`() {
+        KeepAlive.starter = { _, _ -> throw IllegalStateException("recusado") }
+        KeepAlive.start(context)
+        assertFalse(KeepAlive.isStartPending())
+        KeepAlive.stop(context)
+        assertNotNull(shadowOf(RuntimeEnvironment.getApplication()).nextStoppedService)
+        shadowOf(RuntimeEnvironment.getApplication()).clearStartedServices()
+
+        var now = 1_000_000L
+        KeepAlive.clock = { now }
+        recordStarts()
+        KeepAlive.start(context)
+        assertTrue(KeepAlive.isStartPending())
+        now += 60_000L // o serviço nunca subiu (processo morto no meio): a marca vence
+        assertFalse(KeepAlive.isStartPending())
+        KeepAlive.stop(context)
+        assertNotNull(shadowOf(RuntimeEnvironment.getApplication()).nextStoppedService)
+    }
+
+    // ---------- licença ilegível não é licença acabada (Gemini 4) ----------
+
+    private class UnreadableStore : ActivationStore {
+        override fun read(): String? = throw ActivationStorageException()
+        override fun write(value: String) = throw ActivationStorageException()
+        override fun clear() = throw ActivationStorageException()
+    }
+
+    private class EmptyStore : ActivationStore {
+        override fun read(): String? = null
+        override fun write(value: String) = Unit
+        override fun clear() = Unit
+    }
+
+    @Test fun `a storage read failure counts as unreadable, so the watchdog is not shut down`() {
+        ActivationRuntime.setForTest(ActivationController(UnreadableStore(), LicenseVerifier(emptyMap())) { UUID.randomUUID() })
+        assertTrue("falha de leitura transitória não pode desligar o vigia", readLicenseFromActivation(context))
+    }
+
+    @Test fun `a device without an identifier counts as unreadable too`() {
+        ActivationRuntime.setForTest(ActivationController(EmptyStore(), LicenseVerifier(emptyMap())) { null })
+        assertTrue(readLicenseFromActivation(context))
+    }
+
+    @Test fun `a license that was read and is not there or not valid still shuts things down`() {
+        ActivationRuntime.setForTest(ActivationController(EmptyStore(), LicenseVerifier(emptyMap())) { UUID.randomUUID() })
+        assertFalse("nunca ativado: sem licença", readLicenseFromActivation(context))
+    }
+
+    @Test fun `the watchdog survives a storage read failure instead of cancelling itself`() {
+        ActivationRuntime.setForTest(ActivationController(UnreadableStore(), LicenseVerifier(emptyMap())) { UUID.randomUUID() })
+        robotLicenseProvider = ::readLicenseFromActivation
+        val alarmsBefore = shadowOf(context.getSystemService(android.app.AlarmManager::class.java)).scheduledAlarms.size
+        RobotWatchdog.run(context)
+        assertEquals("rearmou: o vigia continua vivo", alarmsBefore + 1, shadowOf(context.getSystemService(android.app.AlarmManager::class.java)).scheduledAlarms.size)
+        assertNull(shadowOf(RuntimeEnvironment.getApplication()).nextStoppedService)
+    }
+
+    @Test fun `keeps running while the robot is paused`() {
+        MessagingSettings(context).paused = true
+        val service = service()
+        service.onStartCommand(Intent(), 0, 1)
+        assertFalse("o modo roda mesmo pausado", shadowOf(service).isStoppedBySelf)
+    }
+
+    // ---------- KeepAlive: o único ponto de chamada ----------
+
+    private fun recordStarts(): MutableList<Intent> {
+        val starts = mutableListOf<Intent>()
+        KeepAlive.starter = { _, intent -> starts += intent }
+        return starts
+    }
+
+    @Test fun `start does nothing when the flag is off - the Play version`() {
+        KeepAlive.enabled = { false }
+        val starts = recordStarts()
+        KeepAlive.start(context)
+        assertTrue(starts.isEmpty())
+        assertNull(shadowOf(RuntimeEnvironment.getApplication()).nextStartedService)
+    }
+
+    @Test fun `start does nothing when the robot was never configured`() {
+        MessagingSettings(context).clearLocalData()
+        val starts = recordStarts()
+        KeepAlive.start(context)
+        assertTrue(starts.isEmpty())
+    }
+
+    @Test fun `start requests RoboLigadoService when configured`() {
+        val starts = recordStarts()
+        KeepAlive.start(context)
+        assertEquals(1, starts.size)
+        assertEquals(RoboLigadoService::class.java.name, starts.single().component!!.className)
+    }
+
+    @Test fun `the real starter starts the service as a foreground service`() {
+        KeepAlive.start(context)
+        val started = shadowOf(RuntimeEnvironment.getApplication()).nextStartedService
+        assertEquals(RoboLigadoService::class.java.name, started.component!!.className)
+    }
+
+    @Test fun `start swallows a background start exception and records a diagnostic for the next app open`() {
+        for (failure in listOf<RuntimeException>(
+            ForegroundServiceStartNotAllowedException("background"),
+            IllegalStateException("not allowed"),
+            SecurityException("denied"),
+        )) {
+            KeepAlive.starter = { _, _ -> throw failure }
+            KeepAlive.start(context) // não pode lançar
+            val state = RobotWatchState(context)
+            assertNotNull(state.keepAliveFailure)
+            assertTrue(state.keepAliveFailure!!.contains(failure.javaClass.simpleName))
+            assertTrue(state.keepAliveFailureAt > 0L)
+        }
+        // A próxima abertura tenta de novo e, dando certo, apaga o diagnóstico.
+        KeepAlive.starter = { _, _ -> }
+        KeepAlive.start(context)
+        assertNull(RobotWatchState(context).keepAliveFailure)
+    }
+
+    @Test fun `stop stops the service and respects the flag`() {
+        KeepAlive.stop(context)
+        assertNotNull(shadowOf(RuntimeEnvironment.getApplication()).nextStoppedService)
+        shadowOf(RuntimeEnvironment.getApplication()).clearStartedServices()
+
+        KeepAlive.enabled = { false }
+        KeepAlive.stop(context)
+        assertNull(shadowOf(RuntimeEnvironment.getApplication()).nextStoppedService)
+    }
+
+    @Test fun `reconcile starts when configured and licensed and stops when the license ends`() {
+        val starts = recordStarts()
+        KeepAlive.reconcile(context)
+        assertEquals(1, starts.size)
+        KeepAlive.startHandled() // o serviço subiu e entrou em primeiro plano (com início pendente, parar fica por conta dele)
+
+        robotLicenseProvider = { false }
+        KeepAlive.reconcile(context)
+        assertEquals("sem licença não inicia de novo", 1, starts.size)
+        assertNotNull(shadowOf(RuntimeEnvironment.getApplication()).nextStoppedService)
+    }
+
+    @Test fun `robotShouldRun needs consent and an active license`() {
+        assertTrue(robotShouldRun(context))
+        robotLicenseProvider = { false }
+        assertFalse(robotShouldRun(context))
+        robotLicenseProvider = { true }
+        MessagingSettings(context).clearLocalData()
+        assertFalse(robotShouldRun(context))
+    }
+
+    @Test fun `start returns whether Android accepted the foreground service and avoids repeating identical failure records`() {
+        ShadowLog.clear()
+        try {
+            KeepAlive.enabled = { false }
+            assertFalse(KeepAlive.start(context))
+            KeepAlive.enabled = { true }
+
+            MessagingSettings(context).operationalEnabled = false
+            assertFalse(KeepAlive.start(context))
+            MessagingSettings(context).operationalEnabled = true
+            MessagingSettings(context).paused = false // religar deixa o robô pausado
+
+            KeepAlive.starter = { _, _ -> throw ForegroundServiceStartNotAllowedException("app em segundo plano") }
+            assertFalse(KeepAlive.start(context))
+            val state = RobotWatchState(context)
+            assertTrue(state.keepAliveFailure!!.contains("ForegroundServiceStartNotAllowedException"))
+            val firstAt = state.keepAliveFailureAt
+            assertTrue(firstAt > 0L)
+            assertEquals(1, ShadowLog.getLogsForTag("KeepAlive").size)
+
+            val prefs = context.getSharedPreferences("robot_watch", Context.MODE_PRIVATE)
+            val genAfterFirst = sharedPrefsMemoryGeneration(prefs)
+            repeat(2) {
+                assertFalse(KeepAlive.start(context))
+                assertEquals("recusa igual não reescreve preferências", genAfterFirst, sharedPrefsMemoryGeneration(prefs))
+                assertEquals(firstAt, state.keepAliveFailureAt)
+                assertEquals("recusa igual não repete Log.w", 1, ShadowLog.getLogsForTag("KeepAlive").size)
+            }
+
+            // Recusa diferente atualiza o motivo e registra uma vez no log.
+            KeepAlive.starter = { _, _ -> throw SecurityException("denied") }
+            assertFalse(KeepAlive.start(context))
+            assertTrue(state.keepAliveFailure!!.contains("SecurityException"))
+            assertEquals(2, ShadowLog.getLogsForTag("KeepAlive").size)
+
+            // Reconcile com licença válida e início recusado limpa keepAliveStoppedForLicense e liga keepAliveStartRefused.
+            state.keepAliveStoppedForLicense = true
+            KeepAlive.reconcile(context)
+            assertFalse("reconcile com licença válida limpa keepAliveStoppedForLicense", state.keepAliveStoppedForLicense)
+            assertTrue("reconcile com início recusado liga keepAliveStartRefused", state.keepAliveStartRefused)
+
+            KeepAlive.starter = { _, _ -> }
+            assertTrue(KeepAlive.start(context))
+            assertNull(state.keepAliveFailure)
+            assertEquals(0L, state.keepAliveFailureAt)
+            assertFalse("início aceito apaga keepAliveStartRefused", state.keepAliveStartRefused)
+            val genAfterClear = sharedPrefsMemoryGeneration(prefs)
+            assertTrue(KeepAlive.start(context))
+            assertEquals("limpeza já vazia não toca no disco", genAfterClear, sharedPrefsMemoryGeneration(prefs))
+
+            state.keepAliveStoppedForLicense = true
+            KeepAlive.reconcile(context)
+            assertFalse("reconcile com início aceito gasta keepAliveStoppedForLicense", state.keepAliveStoppedForLicense)
+        } finally {
+            ShadowLog.clear()
+        }
+    }
+
+    @Test fun `accepted start clears keepAliveStartRefused from any path and keeps keepAliveStoppedForLicense set by the service on expired license`() {
+        val state = RobotWatchState(context)
+
+        // 1) Início aceito diretamente por KeepAlive.start (ex.: abrir o app ou ligar o robô) apaga a recusa.
+        state.keepAliveStartRefused = true
+        KeepAlive.starter = { _, _ -> }
+        assertTrue(KeepAlive.start(context))
+        assertFalse("início aceito por qualquer caminho apaga keepAliveStartRefused", state.keepAliveStartRefused)
+        KeepAlive.startHandled()
+
+        // 2) Corrida com RoboLigadoService.kt:52 em KeepAlive.start: o serviço nasce, vê licença vencida e liga a marca de licença.
+        state.keepAliveStartRefused = true
+        state.keepAliveStoppedForLicense = false
+        robotLicenseProvider = { false }
+        var startedService: Service? = null
+        KeepAlive.starter = { _, intent ->
+            startedService = service().also { it.onStartCommand(intent, 0, 1) }
+        }
+        assertTrue("o Android aceitou o início do serviço", KeepAlive.start(context))
+        assertTrue("o serviço se desligou ao ver a licença vencida", shadowOf(requireNotNull(startedService)).isStoppedBySelf)
+        assertFalse("início aceito apaga keepAliveStartRefused", state.keepAliveStartRefused)
+        assertTrue(
+            "aceite de KeepAlive.start não pode apagar keepAliveStoppedForLicense ligada por RoboLigadoService",
+            state.keepAliveStoppedForLicense,
+        )
+
+        // 3) Mesma corrida durante KeepAlive.reconcile (licença vence entre reconcile e o serviço subir).
+        state.keepAliveStoppedForLicense = true
+        state.keepAliveStartRefused = true
+        var licenseReads = 0
+        robotLicenseProvider = { ++licenseReads == 1 }
+        KeepAlive.reconcile(context)
+        assertFalse("início aceito em reconcile apaga keepAliveStartRefused", state.keepAliveStartRefused)
+        assertTrue(
+            "reconcile não pode apagar keepAliveStoppedForLicense ligada pelo serviço na corrida",
+            state.keepAliveStoppedForLicense,
+        )
+
+        // 4) Mesma corrida durante RobotWatchdog.onBootOrUpdate.
+        state.keepAliveStoppedForLicense = true
+        state.keepAliveStartRefused = true
+        licenseReads = 0
+        robotLicenseProvider = { ++licenseReads == 1 }
+        RobotWatchdog.onBootOrUpdate(context)
+        assertFalse("início aceito no boot apaga keepAliveStartRefused", state.keepAliveStartRefused)
+        assertTrue(
+            "onBootOrUpdate não pode apagar keepAliveStoppedForLicense ligada pelo serviço na corrida",
+            state.keepAliveStoppedForLicense,
+        )
+        RobotWatchdog.cancel(context)
+    }
+
+    @Test fun `accepted start followed by enterForeground failure restores keepAliveStartRefused so watchdog and clock change retry`() {
+        val state = RobotWatchState(context)
+        val settings = MessagingSettings(context)
+        settings.operationalEnabled = true
+        settings.paused = false
+
+        // 1) Início assíncrono aceito: KeepAlive.start limpa a recusa; quando enterForeground falha depois, ela volta.
+        state.keepAliveStartRefused = false
+        KeepAlive.starter = { _, _ -> }
+        assertTrue(KeepAlive.start(context))
+        assertFalse(state.keepAliveStartRefused)
+
+        RoboLigadoService.foregroundStarter = { _, _, _, _ ->
+            throw ForegroundServiceStartNotAllowedException("recusa tardia no startForeground")
+        }
+        val asyncService = service()
+        assertEquals(Service.START_NOT_STICKY, asyncService.onStartCommand(Intent(), 0, 1))
+        assertTrue(shadowOf(asyncService).isStoppedBySelf)
+        assertTrue(
+            "falha em enterForeground precisa religar keepAliveStartRefused para novas tentativas",
+            state.keepAliveStartRefused,
+        )
+        assertTrue(state.keepAliveFailure!!.contains("ForegroundServiceStartNotAllowedException"))
+
+        // Mudança de hora volta a tentar KeepAlive.start; aceitando e entrando em primeiro plano, limpa a recusa.
+        RoboLigadoService.foregroundStarter = { svc, id, notification, type ->
+            androidx.core.app.ServiceCompat.startForeground(svc, id, notification, type)
+        }
+        val retries = recordStarts()
+        RobotWatchdog.onClockChanged(context)
+        assertEquals("mudança de hora precisa tentar religar após falha em enterForeground", 1, retries.size)
+        assertFalse("início aceito sem falha apaga keepAliveStartRefused", state.keepAliveStartRefused)
+        KeepAlive.startHandled()
+
+        // 2) Corrida / chamada síncrona: enterForeground falha durante starter; KeepAlive.start não pode apagar a marca nem o erro.
+        RoboLigadoService.foregroundStarter = { _, _, _, _ -> throw IllegalStateException("recusa síncrona") }
+        KeepAlive.starter = { _, intent ->
+            service().onStartCommand(intent, 0, 2)
+        }
+        assertTrue(KeepAlive.start(context))
+        assertTrue(
+            "KeepAlive.start não pode apagar keepAliveStartRefused gravada por enterForeground no mesmo pedido",
+            state.keepAliveStartRefused,
+        )
+        assertTrue(state.keepAliveFailure!!.contains("IllegalStateException"))
+
+        // 3) Se um início mais novo já está na fila (stopper == false), o antigo não religa keepAliveStartRefused.
+        state.keepAliveStartRefused = false
+        RoboLigadoService.stopper = { _, _ -> false }
+        assertEquals(Service.START_NOT_STICKY, service().onStartCommand(Intent(), 0, 3))
+        assertFalse("início substituído por outro mais novo não pode ligar keepAliveStartRefused", state.keepAliveStartRefused)
+
+        // Tipo inválido: o Android ainda não deu o startForeground por cumprido e encerra o processo; repetir seria um laço.
+        RoboLigadoService.stopper = { svc, id -> svc.stopSelfResult(id) }
+        val permanent = listOf(
+            IllegalArgumentException("tipo inválido"),
+            SecurityException("permissão negada"),
+            MissingForegroundServiceTypeException("tipo ausente"),
+        )
+        for (error in permanent) {
+            val name = error.javaClass.simpleName
+            RoboLigadoService.foregroundStarter = { _, _, _, _ -> throw error }
+            assertEquals(Service.START_NOT_STICKY, service().onStartCommand(Intent(), 0, 3))
+            assertFalse("$name encerra o processo e não pode ser repetida pelo vigia", state.keepAliveStartRefused)
+            assertTrue(state.keepAliveFailure!!.contains(name))
+        }
+        RoboLigadoService.foregroundStarter = { _, _, _, _ -> throw IllegalStateException("segundo plano") }
+
+        // 4) Com robô pausado pelo dono não religa; na pausa da hora (que volta sozinha) religa.
+        settings.paused = true
+        state.keepAliveStartRefused = true
+        assertEquals(Service.START_NOT_STICKY, service().onStartCommand(Intent(), 0, 4))
+        assertFalse("pausado pelo dono limpa e não liga keepAliveStartRefused", state.keepAliveStartRefused)
+
+        settings.paused = false
+        settings.pauseForGlobalHourlyLimit()
+        assertTrue(settings.pausedOnlyForHourlyLimit())
+        assertEquals(Service.START_NOT_STICKY, service().onStartCommand(Intent(), 0, 5))
+        assertTrue("pausa da hora liga keepAliveStartRefused", state.keepAliveStartRefused)
+    }
+
+    @Test fun `KeepAlive start sets keepAliveStartRefused on refusal when active or hourly paused and clears it when paused by owner`() {
+        val state = RobotWatchState(context)
+        val settings = MessagingSettings(context)
+        settings.operationalEnabled = true
+        settings.paused = false
+        KeepAlive.starter = { _, _ -> throw ForegroundServiceStartNotAllowedException("segundo plano") }
+
+        state.keepAliveStartRefused = false
+        assertFalse(KeepAlive.start(context))
+        assertTrue("recusa em KeepAlive.start precisa ligar keepAliveStartRefused", state.keepAliveStartRefused)
+
+        settings.pauseForGlobalHourlyLimit()
+        state.keepAliveStartRefused = false
+        assertFalse(KeepAlive.start(context))
+        assertTrue("recusa na pausa da hora precisa ligar keepAliveStartRefused", state.keepAliveStartRefused)
+
+        settings.paused = true
+        state.keepAliveStartRefused = true
+        assertFalse(KeepAlive.start(context))
+        assertFalse("recusa com robô pausado pelo dono não pode manter keepAliveStartRefused", state.keepAliveStartRefused)
+    }
+
+    @Test fun `reconcile with transient license read failure keeps keepAliveStoppedForLicense and does not restart service`() {
+        val state = RobotWatchState(context)
+        robotLicenseProvider = ::readLicenseFromActivation
+
+        val unreadableControllers = listOf(
+            "STORAGE" to ActivationController(UnreadableStore(), LicenseVerifier(emptyMap())) { UUID.randomUUID() },
+            "NO_DEVICE_ID" to ActivationController(EmptyStore(), LicenseVerifier(emptyMap())) { null },
+        )
+        for ((label, controller) in unreadableControllers) {
+            ActivationRuntime.setForTest(controller)
+            state.keepAliveStoppedForLicense = true
+            state.keepAliveStartRefused = false
+            val starts = recordStarts()
+
+            KeepAlive.reconcile(context)
+
+            assertTrue("reconcile com erro passageiro ($label) não pode apagar keepAliveStoppedForLicense", state.keepAliveStoppedForLicense)
+            assertTrue("reconcile com erro passageiro ($label) não pode religar serviço parado por licença", starts.isEmpty())
+            assertFalse(state.keepAliveStartRefused)
+        }
+
+        // Controle: sem parada anterior por licença, erro passageiro continua tentando manter o serviço rodando.
+        ActivationRuntime.setForTest(ActivationController(UnreadableStore(), LicenseVerifier(emptyMap())) { UUID.randomUUID() })
+        state.keepAliveStoppedForLicense = false
+        val startsWhenRunning = recordStarts()
+        KeepAlive.reconcile(context)
+        assertEquals("sem parada por licença, erro passageiro mantém o serviço", 1, startsWhenRunning.size)
+        assertFalse(state.keepAliveStoppedForLicense)
+    }
+
+    @Test fun `on android 14 foreground start refusal does not fall back to manifest type and keeps retry flag`() {
+        val state = RobotWatchState(context)
+        state.keepAliveStartRefused = false
+        val calledTypes = mutableListOf<Int>()
+        RoboLigadoService.foregroundStarter = { _, _, _, type ->
+            calledTypes += type
+            if (type == ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) {
+                throw ForegroundServiceStartNotAllowedException("app em segundo plano")
+            }
+            throw InvalidForegroundServiceTypeException("tipo manifest inválido no Android 14+")
+        }
+
+        val service = service()
+        val result = service.onStartCommand(Intent(), 0, 1)
+
+        assertEquals(Service.START_NOT_STICKY, result)
+        assertEquals(
+            "Android 14+ não pode tentar fallback com FOREGROUND_SERVICE_TYPE_MANIFEST",
+            listOf(ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE),
+            calledTypes,
+        )
+        assertTrue(
+            "recusa passageira no Android 14+ precisa manter keepAliveStartRefused ligada",
+            state.keepAliveStartRefused,
+        )
+        assertTrue(state.keepAliveFailure!!.contains("ForegroundServiceStartNotAllowedException"))
+    }
+
+    @Test
+    @Config(sdk = [33])
+    fun `on android 13 background start refusal skips manifest fallback and keeps retry flag`() {
+        val state = RobotWatchState(context)
+        state.keepAliveStartRefused = false
+        val calledTypes = mutableListOf<Int>()
+        RoboLigadoService.foregroundStarter = { _, _, _, type ->
+            calledTypes += type
+            if (type == ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) {
+                throw ForegroundServiceStartNotAllowedException("app em segundo plano")
+            }
+            throw IllegalArgumentException("tipo manifest inválido")
+        }
+
+        val service = service()
+        val result = service.onStartCommand(Intent(), 0, 1)
+
+        assertEquals(Service.START_NOT_STICKY, result)
+        assertEquals(
+            "recusa por segundo plano não deve tentar fallback com FOREGROUND_SERVICE_TYPE_MANIFEST",
+            listOf(ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE),
+            calledTypes,
+        )
+        assertTrue("keepAliveStartRefused precisa ficar ligada", state.keepAliveStartRefused)
+        assertTrue(state.keepAliveFailure!!.contains("ForegroundServiceStartNotAllowedException"))
+    }
+
+    @Test
+    @Config(sdk = [33])
+    fun `on android 13 manifest fallback failure still evaluates canRetry from the first exception`() {
+        val state = RobotWatchState(context)
+        state.keepAliveStartRefused = false
+        val calledTypes = mutableListOf<Int>()
+        RoboLigadoService.foregroundStarter = { _, _, _, type ->
+            calledTypes += type
+            if (type == ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) {
+                throw IllegalStateException("falha passageira")
+            }
+            throw IllegalArgumentException("manifesto inválido")
+        }
+
+        val service = service()
+        val result = service.onStartCommand(Intent(), 0, 1)
+
+        assertEquals(Service.START_NOT_STICKY, result)
+        assertEquals(
+            listOf(ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE, ServiceInfo.FOREGROUND_SERVICE_TYPE_MANIFEST),
+            calledTypes,
+        )
+        assertTrue(
+            "canRetry deve avaliar a primeira exceção, não a do fallback MANIFEST",
+            state.keepAliveStartRefused,
+        )
+        assertTrue(state.keepAliveFailure!!.contains("IllegalStateException"))
+    }
+
+    @Test
+    @Config(sdk = [33])
+    fun `on android 13 manifest fallback still succeeds when specialUse is rejected`() {
+        val calledTypes = mutableListOf<Int>()
+        RoboLigadoService.foregroundStarter = { _, _, _, type ->
+            calledTypes += type
+            if (type == ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) {
+                throw IllegalArgumentException("specialUse desconhecido")
+            }
+        }
+
+        val service = service()
+        val result = service.onStartCommand(Intent(), 0, 1)
+
+        assertEquals(Service.START_STICKY, result)
+        assertEquals(
+            listOf(ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE, ServiceInfo.FOREGROUND_SERVICE_TYPE_MANIFEST),
+            calledTypes,
+        )
+        assertFalse(shadowOf(service).isStoppedBySelf)
+    }
+}

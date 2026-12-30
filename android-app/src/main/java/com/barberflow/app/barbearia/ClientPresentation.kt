@@ -1,0 +1,732 @@
+package com.barberflow.app.barbearia
+
+import com.barberflow.app.data.AppointmentEntity
+import com.barberflow.app.data.ClientEntity
+import java.text.Collator
+import java.text.Normalizer
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
+import java.util.Locale
+
+private val CLIENT_LOCALE_PT_BR: Locale = Locale.forLanguageTag("pt-BR")
+private val COMBINING_DIACRITICS = Regex("\\p{InCombiningDiacriticalMarks}+")
+private val WHITESPACE = Regex("\\s+")
+private val SEARCH_WHITESPACE = Regex("[\\s\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000]+")
+private val SHORT_MONTHS_PT_BR = listOf(
+    "jan", "fev", "mar", "abr", "mai", "jun",
+    "jul", "ago", "set", "out", "nov", "dez",
+)
+private val CLIENT_SHORT_WEEKDAYS_PT_BR = listOf("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom")
+private val CLIENT_TIME_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+private const val STATUS_CONFIRMED = "CONFIRMED"
+private const val SHORT_STATUS_WEEKDAY_MAX_DAYS = 6L
+
+internal data class ClientStatusLabel(
+    val text: String,
+    val isToday: Boolean,
+)
+
+internal val EMPTY_CLIENT_STATUS = ClientStatusLabel(
+    text = "",
+    isToday = false,
+)
+
+/** Tinge o avatar do cliente somente quando há status de próximo horário visível à direita. */
+internal fun shouldTintClientAvatar(status: ClientStatusLabel): Boolean = status.text.isNotEmpty()
+
+internal data class ClientVisitSummary(
+    val text: String,
+    val hasUpcoming: Boolean,
+    val isTodayUpcoming: Boolean,
+)
+
+internal val NEW_CLIENT_SUMMARY = ClientVisitSummary(
+    text = "Novo cliente",
+    hasUpcoming = false,
+    isTodayUpcoming = false,
+)
+
+private fun isInvisibleFormatMark(ch: Char, preserveZwj: Boolean): Boolean =
+    ch == '\u00AD' ||
+        ch == '\u034F' ||
+        ch == '\u061C' ||
+        ch == '\u180E' ||
+        (ch in '\u200B'..'\u200F' && !(preserveZwj && ch == '\u200D')) ||
+        ch in '\u202A'..'\u202E' ||
+        ch in '\u2060'..'\u2069' ||
+        ch == '\uFEFF'
+
+private fun isPhoneControlChar(ch: Char): Boolean = ch.isISOControl()
+
+private fun isPhoneWhitespace(ch: Char): Boolean =
+    ch.isWhitespace() || Character.isSpaceChar(ch) || ch == '\u0085'
+
+/** Remove marcas invisíveis/bidi e controles C0/DEL/C1 (em busca, preserva whitespaces e `\u0085` para colapsar em espaço). */
+internal fun stripControlAndInvisibleMarks(
+    raw: String,
+    preserveZwj: Boolean = false,
+    preserveSearchWhitespace: Boolean = false,
+): String {
+    var firstBad = -1
+    for (i in 0 until raw.length) {
+        val ch = raw[i]
+        val badControl = isPhoneControlChar(ch) && !(preserveSearchWhitespace && (ch.isWhitespace() || ch == '\u0085'))
+        if (isInvisibleFormatMark(ch, preserveZwj = preserveZwj) || badControl) {
+            firstBad = i
+            break
+        }
+    }
+    if (firstBad < 0) return raw
+    return buildString(raw.length - 1) {
+        append(raw, 0, firstBad)
+        for (i in firstBad + 1 until raw.length) {
+            val ch = raw[i]
+            val badControl = isPhoneControlChar(ch) && !(preserveSearchWhitespace && (ch.isWhitespace() || ch == '\u0085'))
+            if (!isInvisibleFormatMark(ch, preserveZwj = preserveZwj) && !badControl) append(ch)
+        }
+    }
+}
+
+/** Remove marcas invisíveis/bidi (incluindo ZWJ) e controles C0/DEL/C1 de textos de telefone. */
+private fun stripPhoneInvisibleAndControls(raw: String): String =
+    stripControlAndInvisibleMarks(raw, preserveZwj = false, preserveSearchWhitespace = false)
+
+/** Remove acentos, marcas invisíveis/controles (preservando ZWJ), espaços extras (inclusive `\u0085`) e diferenças de maiúsculas para busca em pt-BR. */
+internal fun normalizeSearchText(value: String): String {
+    val cleaned = stripControlAndInvisibleMarks(value, preserveZwj = true, preserveSearchWhitespace = true)
+    val collapsed = SEARCH_WHITESPACE.replace(cleaned, " ").trim(::isPhoneWhitespace)
+    val decomposed = Normalizer.normalize(collapsed, Normalizer.Form.NFD)
+    return COMBINING_DIACRITICS.replace(decomposed, "").lowercase(CLIENT_LOCALE_PT_BR)
+}
+
+/** Mantém apenas dígitos ASCII (0-9). */
+internal fun digitsOnly(value: String): String = buildString(value.length) {
+    for (ch in value) {
+        if (ch in '0'..'9') append(ch)
+    }
+}
+
+internal const val MIN_PHONE_DIGITS = 8
+internal const val MAX_PHONE_DIGITS = 15
+private const val BRAZIL_COMPLETE_PHONE_DIGITS = 10
+
+/** Retorna verdadeiro se o texto contiver ao menos uma letra Unicode (incluindo pares substitutos UTF-16). */
+internal fun hasSearchTextLetter(value: String): Boolean {
+    var index = 0
+    while (index < value.length) {
+        val codePoint = Character.codePointAt(value, index)
+        if (Character.isLetter(codePoint)) return true
+        index += Character.charCount(codePoint)
+    }
+    return false
+}
+
+/**
+ * Valida o telefone do cliente: vazio continua permitido; se preenchido, não aceita letras
+ * e exige de 8 a 15 dígitos (0-9). Quando começa explicitamente com `+55`, exige DDD
+ * brasileiro (12–13 dígitos contando o `55`, ou 13–14 dígitos com `0` antes do DDD).
+ */
+internal fun isValidClientPhone(raw: String): Boolean {
+    val rawTrimmed = raw.trim(::isPhoneWhitespace)
+    if (rawTrimmed.isEmpty()) return true
+    val trimmed = stripPhoneInvisibleAndControls(rawTrimmed).trim(::isPhoneWhitespace)
+    if (trimmed.isEmpty()) return false
+    if (hasSearchTextLetter(trimmed)) return false
+    val digits = digitsOnly(trimmed)
+    if (startsWithExplicitBrazilDdi(trimmed, digits)) {
+        return hasValidExplicitBrazilDdiDigits(digits)
+    }
+    return digits.length in MIN_PHONE_DIGITS..MAX_PHONE_DIGITS
+}
+
+/** Texto de erro do campo Telefone: com +55 sem DDD, diz o que falta em vez de falar em quantidade de dígitos. */
+internal fun clientPhoneErrorText(raw: String): String {
+    val trimmed = stripPhoneInvisibleAndControls(raw.trim(::isPhoneWhitespace)).trim(::isPhoneWhitespace)
+    val digits = digitsOnly(trimmed)
+    return if (!hasSearchTextLetter(trimmed) && startsWithExplicitBrazilDdi(trimmed, digits) && !hasValidExplicitBrazilDdiDigits(digits)) {
+        "Com +55, coloque o DDD: por exemplo +55 34 99999-9999."
+    } else {
+        "Informe de 8 a 15 dígitos, sem letras, ou deixe em branco."
+    }
+}
+
+/** Remove o DDI brasileiro `55` quando o número tem 12 ou 13 dígitos começando com `55` (contrato de [normalizedPhoneDigits]; [formatPhone] também remove `0055` e zero de tronco). */
+internal fun stripBrazilDdi(digits: String): String = when {
+    (digits.length == 12 || digits.length == 13) && digits.startsWith("55") -> digits.drop(2)
+    else -> digits
+}
+
+/** Extrai apenas os dígitos ASCII do telefone, removendo o DDI brasileiro `55` quando aplicável. */
+internal fun normalizedPhoneDigits(raw: String): String = stripBrazilDdi(digitsOnly(raw))
+
+private fun isBrazilianDdd(digits: String, startIndex: Int = 0): Boolean =
+    digits.length >= startIndex + 2 &&
+        digits[startIndex] in '1'..'9' &&
+        digits[startIndex + 1] in '1'..'9'
+
+private fun isBrazilianMobileStart(ch: Char): Boolean = ch in '6'..'9'
+
+private fun isDoubleZeroInternational(trimmed: String, digits: String): Boolean =
+    trimmed.startsWith("00") && digits.length >= 10 && digits[2] != '0'
+
+private fun isDoubleZeroInternationalQuery(trimmed: String, digits: String): Boolean =
+    trimmed.startsWith("00") &&
+        digits.length >= 3 &&
+        digits[2] != '0' &&
+        digits != "005" &&
+        !digits.startsWith("0055")
+
+private fun isForeignPhone(trimmed: String, digits: String): Boolean {
+    val clean = stripPhoneInvisibleAndControls(trimmed).trim(::isPhoneWhitespace)
+    return (clean.startsWith("+") && !digits.startsWith("55")) ||
+        (isDoubleZeroInternational(clean, digits) && !digits.startsWith("0055"))
+}
+
+private fun foreignDigitsForComparison(trimmed: String, digits: String): String =
+    if (isDoubleZeroInternational(trimmed, digits)) digits.drop(2) else digits
+
+private fun startsWithExplicitBrazilDdi(trimmed: String, digits: String): Boolean =
+    trimmed.startsWith("+") &&
+        digits.startsWith("55") &&
+        trimmed.drop(1).trimStart(::isPhoneWhitespace).startsWith("55")
+
+/**
+ * Com `+55` explícito o DDD é obrigatório (12–13 dígitos contando o `55`, ou 13–14 dígitos com
+ * `0` de tronco antes do DDD), evitando ler o DDI `55` como DDD 55.
+ */
+private fun hasValidExplicitBrazilDdiDigits(digits: String): Boolean = when {
+    !digits.startsWith("55") -> false
+    digits.length in 12..13 && isBrazilianDdd(digits, startIndex = 2) -> true
+    digits.length in 13..14 && digits.startsWith("550") && isBrazilianDdd(digits, startIndex = 3) -> true
+    else -> false
+}
+
+private fun stripComparisonBrazilDdi(
+    trimmed: String,
+    digits: String,
+    stripExplicitPlus55: Boolean,
+): String = when {
+    stripExplicitPlus55 && startsWithExplicitBrazilDdi(trimmed, digits) -> digits.drop(2)
+    (digits.length == 12 || digits.length == 13) && digits.startsWith("55") -> digits.drop(2)
+    digits.length == 14 && digits.startsWith("550") && isBrazilianDdd(digits, startIndex = 3) -> digits.drop(2)
+    (digits.length == 14 || digits.length == 15) && digits.startsWith("0055") && isBrazilianDdd(digits, startIndex = 4) -> digits.drop(4)
+    (digits.length == 15 || digits.length == 16) && digits.startsWith("00550") && isBrazilianDdd(digits, startIndex = 5) -> digits.drop(4)
+    else -> digits
+}
+
+/**
+ * Remove `0` + código de operadora de 2 dígitos (`[1-9][0-9]`) quando o que sobra é um número
+ * brasileiro completo (DDD válido + 8 ou 9 dígitos). Nunca toca `00...` (DDI internacional),
+ * `0800...` nem números curtos ou sem DDD.
+ */
+private fun stripComparisonCarrierCode(digits: String): String =
+    if ((digits.length == 13 || digits.length == 14) &&
+        digits.startsWith("0") &&
+        digits[1] in '1'..'9' &&
+        isBrazilianDdd(digits, startIndex = 3)
+    ) {
+        digits.drop(3)
+    } else {
+        digits
+    }
+
+private fun stripComparisonTrunkZero(digits: String, allowPartialPrefix: Boolean): String {
+    if (!digits.startsWith("0")) return digits
+    val validLength = if (allowPartialPrefix) {
+        digits.length in 3..12
+    } else {
+        digits.length == 11 || digits.length == 12
+    }
+    return if (validLength && isBrazilianDdd(digits, startIndex = 1)) {
+        digits.drop(1)
+    } else {
+        digits
+    }
+}
+
+private fun normalizeBrazilianMobileNinthDigit(digits: String): String = when {
+    digits.length == 10 && isBrazilianDdd(digits) && isBrazilianMobileStart(digits[2]) ->
+        digits.substring(0, 2) + "9" + digits.substring(2)
+    digits.length == 8 && isBrazilianMobileStart(digits[0]) ->
+        "9" + digits
+    else -> digits
+}
+
+private fun stripMobileNinthDigitForSearch(canonicalPhoneKey: String): String? =
+    if (canonicalPhoneKey.length == 11 &&
+        isBrazilianDdd(canonicalPhoneKey) &&
+        canonicalPhoneKey[2] == '9' &&
+        isBrazilianMobileStart(canonicalPhoneKey[3])
+    ) {
+        canonicalPhoneKey.substring(0, 2) + canonicalPhoneKey.substring(3)
+    } else {
+        null
+    }
+
+private fun hasBrazilianDddAndSubscriber(key: String): Boolean =
+    (key.length == 10 || key.length == 11) && isBrazilianDdd(key)
+
+private fun isBrazilianSubscriberOnly(key: String): Boolean =
+    key.length == 8 || key.length == 9
+
+private fun brazilianKeysMatchWithOptionalDdd(first: String, second: String): Boolean {
+    if (first == second) return true
+    return when {
+        hasBrazilianDddAndSubscriber(first) && isBrazilianSubscriberOnly(second) ->
+            first.substring(2) == second
+        hasBrazilianDddAndSubscriber(second) && isBrazilianSubscriberOnly(first) ->
+            second.substring(2) == first
+        else -> false
+    }
+}
+
+/** Remove marcas invisíveis/bidi, controles C0/DEL/C1 e pausa/ramal a partir da primeira vírgula ou ponto e vírgula, só para comparação/busca. */
+private fun trimForComparison(raw: String): String {
+    val clean = stripPhoneInvisibleAndControls(raw)
+    val cut = clean.indexOfFirst { it == ',' || it == ';' }
+    return (if (cut >= 0) clean.substring(0, cut) else clean).trim(::isPhoneWhitespace)
+}
+
+/**
+ * Chave canônica de igualdade usada quando os dois telefones já têm o mesmo status de DDD (`temDdd` igual):
+ * estrangeiro por `"F:<digitos>"` e brasileiro por `"B:<phoneComparisonKey>"`.
+ */
+internal fun canonicalPhoneEqualityKey(raw: String): String? {
+    val trimmed = trimForComparison(raw)
+    val digits = digitsOnly(trimmed)
+    if (digits.isEmpty()) return null
+    if (isForeignPhone(trimmed, digits)) return "F:${foreignDigitsForComparison(trimmed, digits)}"
+    val key = phoneComparisonKey(trimmed)
+    return key.takeIf { it.isNotEmpty() }?.let { "B:$it" }
+}
+
+/**
+ * Chave de comparação de telefone usada apenas para aviso de duplicidade e busca na tela
+ * (não altera o texto salvo no banco nem [normalizedPhoneDigits]).
+ *
+ * Corta pausa/ramal no primeiro `,` ou `;` antes de extrair dígitos. Para números brasileiros:
+ * remove DDI `55` (12–13 dígitos, 14 dígitos com `550` + DDD, `0055` seguido de DDD válido +
+ * 8 ou 9 dígitos — com ou sem zero de tronco — ou busca começando com `+55` quando
+ * [stripExplicitPlus55] é verdadeiro), remove `0` + operadora de 2 dígitos quando sobra um
+ * número brasileiro completo (DDD válido + 8 ou 9 dígitos), remove o zero de tronco antes do
+ * DDD e trata celular de 8 dígitos começando em `6..9` como equivalente a `9` + 8 dígitos.
+ */
+internal fun phoneComparisonKey(raw: String, stripExplicitPlus55: Boolean = false): String {
+    val trimmed = trimForComparison(raw)
+    val digits = digitsOnly(trimmed)
+    if (digits.isEmpty()) return ""
+    if (isForeignPhone(trimmed, digits)) return digits
+    if (!stripExplicitPlus55 && startsWithExplicitBrazilDdi(trimmed, digits) && !hasValidExplicitBrazilDdiDigits(digits)) {
+        return ""
+    }
+
+    val withoutDdi = stripComparisonBrazilDdi(trimmed, digits, stripExplicitPlus55)
+    val withoutCarrier = stripComparisonCarrierCode(withoutDdi)
+    val withoutTrunkZero = stripComparisonTrunkZero(withoutCarrier, allowPartialPrefix = stripExplicitPlus55)
+    return normalizeBrazilianMobileNinthDigit(withoutTrunkZero)
+}
+
+/**
+ * Indica se [raw] identifica o telefone de forma completa (não apenas um assinante local sem DDD):
+ * - estrangeiro (`+` não-BR ou `00` não-BR): pelo menos [MIN_PHONE_DIGITS] (8) dígitos úteis após remover `00`,
+ *   cobrindo números internacionais curtos válidos (ex.: `+376 312345` / `00376 312345`);
+ * - nacional: [phoneComparisonKey] com pelo menos [BRAZIL_COMPLETE_PHONE_DIGITS] (10) dígitos (DDD + assinante).
+ */
+internal fun hasCompletePhoneKey(raw: String): Boolean {
+    val trimmed = trimForComparison(raw)
+    val digits = digitsOnly(trimmed)
+    if (digits.isEmpty()) return false
+    return if (isForeignPhone(trimmed, digits)) {
+        foreignDigitsForComparison(trimmed, digits).length >= MIN_PHONE_DIGITS
+    } else {
+        phoneComparisonKey(trimmed).length >= BRAZIL_COMPLETE_PHONE_DIGITS
+    }
+}
+
+/**
+ * Compara dois telefones completos para aviso de duplicidade na tela, ignorando máscara, pausa/ramal
+ * após `,` ou `;`, DDI 55, zero de tronco e ausência do 9º dígito em celulares, além de comparar
+ * número sem DDD (8–9 dígitos) com o final de um número brasileiro com DDD.
+ */
+internal fun phonesMatchForComparison(firstPhone: String, secondPhone: String): Boolean {
+    val firstTrimmed = trimForComparison(firstPhone)
+    val secondTrimmed = trimForComparison(secondPhone)
+    val firstDigits = digitsOnly(firstTrimmed)
+    val secondDigits = digitsOnly(secondTrimmed)
+    if (firstDigits.isEmpty() || secondDigits.isEmpty()) return false
+    val firstForeign = isForeignPhone(firstTrimmed, firstDigits)
+    val secondForeign = isForeignPhone(secondTrimmed, secondDigits)
+    if (firstForeign || secondForeign) {
+        return firstForeign == secondForeign &&
+            foreignDigitsForComparison(firstTrimmed, firstDigits) == foreignDigitsForComparison(secondTrimmed, secondDigits)
+    }
+    val firstKey = phoneComparisonKey(firstTrimmed)
+    val secondKey = phoneComparisonKey(secondTrimmed)
+    if (firstKey.isEmpty() || secondKey.isEmpty()) return false
+    return brazilianKeysMatchWithOptionalDdd(firstKey, secondKey)
+}
+
+/**
+ * Compara dígitos do telefone com a busca de dígitos tratando pausa/ramal após `,` ou `;`, DDI
+ * brasileiro `55` (inclusive busca parcial começando com `+55`), zero de tronco, celular com/sem
+ * 9º dígito e número sem DDD.
+ */
+internal fun phoneMatchesDigitQuery(phone: String, queryDigits: String): Boolean {
+    val trimmedQuery = trimForComparison(queryDigits)
+    val rawQueryDigits = digitsOnly(trimmedQuery)
+    if (rawQueryDigits.isEmpty()) return false
+
+    val trimmedPhone = trimForComparison(phone)
+    val rawPhoneDigits = digitsOnly(trimmedPhone)
+    if (rawPhoneDigits.isEmpty()) return false
+
+    val phoneForeign = isForeignPhone(trimmedPhone, rawPhoneDigits)
+    val queryForeign = isForeignPhone(trimmedQuery, rawQueryDigits)
+    val queryPartialDoubleZero = !queryForeign && isDoubleZeroInternationalQuery(trimmedQuery, rawQueryDigits)
+    if (phoneForeign || queryForeign) {
+        if (phoneForeign && (queryForeign || queryPartialDoubleZero)) {
+            val phoneForeignDigits = foreignDigitsForComparison(trimmedPhone, rawPhoneDigits)
+            val normalizedForeignQuery = if (queryForeign) {
+                foreignDigitsForComparison(trimmedQuery, rawQueryDigits)
+            } else {
+                rawQueryDigits.drop(2)
+            }
+            return phoneForeignDigits.contains(normalizedForeignQuery)
+        }
+        if (phoneForeign && !trimmedQuery.startsWith("+")) return rawPhoneDigits.contains(rawQueryDigits)
+        return false
+    }
+
+    val phoneKey = phoneComparisonKey(trimmedPhone)
+    if (phoneKey.isEmpty()) {
+        if (startsWithExplicitBrazilDdi(trimmedPhone, rawPhoneDigits)) {
+            val phoneAfterDdi = rawPhoneDigits.drop(2)
+            if (phoneAfterDdi.isEmpty()) return false
+            if (startsWithExplicitBrazilDdi(trimmedQuery, rawQueryDigits)) {
+                val queryAfterDdi = rawQueryDigits.drop(2)
+                return queryAfterDdi.isEmpty() || phoneAfterDdi.startsWith(queryAfterDdi)
+            }
+            if (!trimmedQuery.startsWith("+")) {
+                return phoneAfterDdi.contains(rawQueryDigits)
+            }
+        }
+        return false
+    }
+    val phoneWithoutNinth = stripMobileNinthDigitForSearch(phoneKey)
+
+    if (startsWithExplicitBrazilDdi(trimmedQuery, rawQueryDigits)) {
+        val afterDdi = rawQueryDigits.drop(2)
+        if (afterDdi.isEmpty()) {
+            return startsWithExplicitBrazilDdi(trimmedPhone, rawPhoneDigits) ||
+                stripComparisonBrazilDdi(trimmedPhone, rawPhoneDigits, stripExplicitPlus55 = false) != rawPhoneDigits
+        }
+        val localPrefix = stripComparisonTrunkZero(afterDdi, allowPartialPrefix = true)
+        if (localPrefix.isEmpty()) return false
+        val normalizedLocal = normalizeBrazilianMobileNinthDigit(localPrefix)
+        if (phoneKey.startsWith(localPrefix) || phoneKey.startsWith(normalizedLocal)) return true
+        if (phoneWithoutNinth != null && phoneWithoutNinth.startsWith(localPrefix)) return true
+        return brazilianKeysMatchWithOptionalDdd(phoneKey, normalizedLocal)
+    }
+
+    if (rawPhoneDigits.contains(rawQueryDigits)) return true
+    if (phoneKey.contains(rawQueryDigits)) return true
+
+    val withoutDdi = stripComparisonBrazilDdi(trimmedQuery, rawQueryDigits, stripExplicitPlus55 = false)
+    val hadImplicitDdi = withoutDdi != rawQueryDigits
+    val withoutCarrier = stripComparisonCarrierCode(withoutDdi)
+    val hadCarrierCode = withoutCarrier != withoutDdi
+    val withoutTrunkZero = stripComparisonTrunkZero(withoutCarrier, allowPartialPrefix = true)
+    val hadTrunkZero = withoutTrunkZero != withoutCarrier
+    val queryKey = normalizeBrazilianMobileNinthDigit(withoutTrunkZero)
+
+    if (hadImplicitDdi || hadCarrierCode || hadTrunkZero) {
+        if (withoutTrunkZero.isEmpty()) return false
+        if (phoneKey.startsWith(withoutTrunkZero) || phoneKey.startsWith(queryKey)) return true
+        if (phoneWithoutNinth != null && phoneWithoutNinth.startsWith(withoutTrunkZero)) return true
+        return brazilianKeysMatchWithOptionalDdd(phoneKey, queryKey)
+    }
+
+    if (phoneKey.contains(queryKey)) return true
+    if (phoneWithoutNinth != null && phoneWithoutNinth.startsWith(rawQueryDigits)) return true
+    return brazilianKeysMatchWithOptionalDdd(phoneKey, queryKey)
+}
+
+/**
+ * Procura outro cliente cadastrado com telefone equivalente (ignorando máscara, DDI 55, zero de
+ * tronco, ausência do 9º dígito em celulares e comparando número sem DDD com o final do outro).
+ * Telefone vazio não compara. Ao editar um cliente, informe [excludeClientId] e [originalPhone]
+ * para comparar apenas quando o telefone foi alterado.
+ */
+internal fun findDuplicateClientByPhone(
+    phone: String,
+    clients: List<ClientEntity>,
+    excludeClientId: String? = null,
+    originalPhone: String? = null,
+): ClientEntity? {
+    if (phoneComparisonKey(phone).isEmpty()) return null
+    if (excludeClientId != null && originalPhone != null && phonesMatchForComparison(originalPhone, phone)) {
+        return null
+    }
+    return clients.firstOrNull { candidate ->
+        candidate.id != excludeClientId &&
+            phonesMatchForComparison(candidate.phone, phone)
+    }
+}
+
+internal fun formatDuplicatePhoneWarning(clientName: String): String =
+    "Já existe um cliente com esse telefone: ${clientName.trim()}."
+
+/** Ordena clientes em ordem alfabética pt-BR sem jogar minúsculas nem acentos para o fim da lista. */
+internal fun sortClientsForDisplay(clients: List<ClientEntity>): List<ClientEntity> {
+    if (clients.size <= 1) return clients
+    val collator = Collator.getInstance(CLIENT_LOCALE_PT_BR).apply {
+        strength = Collator.SECONDARY
+        decomposition = Collator.CANONICAL_DECOMPOSITION
+    }
+    // A chave de ordenação é calculada uma vez por cliente: comparar os textos de novo a cada par pesava com milhares de cadastros.
+    return clients
+        .map { client -> client.name.trim().let { name -> Triple(collator.getCollationKey(name), name, client) } }
+        .sortedWith { a, b ->
+            val byLocale = a.first.compareTo(b.first)
+            if (byLocale != 0) return@sortedWith byLocale
+            val byExactName = a.second.compareTo(b.second)
+            if (byExactName != 0) return@sortedWith byExactName
+            a.third.id.compareTo(b.third.id)
+        }
+        .map { it.third }
+}
+
+/** Filtra clientes por nome ou telefone sem diferenciar acento, maiúscula, máscara, DDI 55, zero de tronco ou 9º dígito. */
+internal fun filterClients(clients: List<ClientEntity>, query: String): List<ClientEntity> {
+    val trimmed = query.trim()
+    if (trimmed.isEmpty()) return clients
+    val normalizedQuery = normalizeSearchText(trimmed)
+    val queryDigits = digitsOnly(trimmed)
+    val matchByPhoneDigits = queryDigits.isNotEmpty() && !hasSearchTextLetter(normalizedQuery)
+    return clients.filter { client ->
+        normalizeSearchText(client.name).contains(normalizedQuery) ||
+            normalizeSearchText(client.phone).contains(normalizedQuery) ||
+            (matchByPhoneDigits && phoneMatchesDigitQuery(client.phone, trimmed))
+    }
+}
+
+/** Formata telefones brasileiros mantendo números estrangeiros ou parciais sem destruir o texto salvo. */
+internal fun formatPhone(raw: String): String {
+    val trimmed = stripPhoneInvisibleAndControls(raw).trim(::isPhoneWhitespace)
+    if (trimmed.isEmpty()) return ""
+    if (hasSearchTextLetter(trimmed)) return trimmed
+    val digits = digitsOnly(trimmed)
+    if (trimmed.startsWith("+")) {
+        if (!startsWithExplicitBrazilDdi(trimmed, digits) || !hasValidExplicitBrazilDdiDigits(digits)) {
+            return trimmed
+        }
+        val afterDdi = digits.drop(2)
+        val local = if (afterDdi.startsWith("0")) afterDdi.drop(1) else afterDdi
+        return when (local.length) {
+            11 -> "(${local.substring(0, 2)}) ${local.substring(2, 7)}-${local.substring(7)}"
+            10 -> "(${local.substring(0, 2)}) ${local.substring(2, 6)}-${local.substring(6)}"
+            else -> trimmed
+        }
+    }
+    val withoutDdi = stripComparisonBrazilDdi(trimmed, digits, stripExplicitPlus55 = false)
+    val local = stripComparisonTrunkZero(withoutDdi, allowPartialPrefix = false)
+    return when {
+        local.length == 11 && isBrazilianDdd(local) -> "(${local.substring(0, 2)}) ${local.substring(2, 7)}-${local.substring(7)}"
+        local.length == 10 && isBrazilianDdd(local) -> "(${local.substring(0, 2)}) ${local.substring(2, 6)}-${local.substring(6)}"
+        local.length == 9 -> "${local.substring(0, 5)}-${local.substring(5)}"
+        local.length == 8 -> "${local.substring(0, 4)}-${local.substring(4)}"
+        else -> trimmed
+    }
+}
+
+/** Extrai 1 ou 2 iniciais maiúsculas para o avatar circular, ignorando emojis e símbolos por code point. */
+internal fun nameInitials(name: String, maxChars: Int = 2): String {
+    fun firstLetterOrDigit(part: String): String? {
+        var index = 0
+        while (index < part.length) {
+            val codePoint = Character.codePointAt(part, index)
+            if (Character.isLetterOrDigit(codePoint)) {
+                return String(Character.toChars(codePoint))
+            }
+            index += Character.charCount(codePoint)
+        }
+        return null
+    }
+
+    val initials = name.trim()
+        .split(WHITESPACE)
+        .mapNotNull { firstLetterOrDigit(it) }
+    if (initials.isEmpty()) return "?"
+    if (maxChars <= 1 || initials.size == 1) {
+        return initials.first().uppercase(CLIENT_LOCALE_PT_BR)
+    }
+    return "${initials.first()}${initials.last()}".uppercase(CLIENT_LOCALE_PT_BR)
+}
+
+/** Data curta em pt-BR sem ponto no mês (ex.: "28 nov", "3 dez", ou "15 dez 2025" em outro ano). */
+internal fun formatShortDayMonth(date: LocalDate, referenceYear: Int = date.year): String {
+    val base = "${date.dayOfMonth} ${SHORT_MONTHS_PT_BR[date.monthValue - 1]}"
+    return if (date.year == referenceYear) base else "$base ${date.year}"
+}
+
+/**
+ * Deriva a linha de histórico/retorno do cliente a partir dos agendamentos confirmados no fuso da agenda:
+ * último início < agora = "Veio"; primeiro início >= agora = "volta"; "Novo cliente" sem nenhum confirmado.
+ */
+internal fun buildClientVisitSummary(
+    clientId: String,
+    appointments: List<AppointmentEntity>,
+    nowEpochMs: Long,
+    zone: ZoneId,
+): ClientVisitSummary {
+    val confirmed = appointments.filter { it.clientId == clientId && it.status == STATUS_CONFIRMED }
+    return summarizeConfirmedAppointments(confirmed, nowEpochMs, zone)
+}
+
+/** Calcula em uma passada o resumo de visitas de todos os clientes que possuem agendamentos confirmados. */
+internal fun buildClientVisitSummaries(
+    appointments: List<AppointmentEntity>,
+    nowEpochMs: Long,
+    zone: ZoneId,
+): Map<String, ClientVisitSummary> {
+    if (appointments.isEmpty()) return emptyMap()
+    val today = Instant.ofEpochMilli(nowEpochMs).atZone(zone).toLocalDate()
+    return appointments
+        .filter { it.status == STATUS_CONFIRMED }
+        .groupBy { it.clientId }
+        .mapValues { (_, list) -> summarizeConfirmedAppointments(list, nowEpochMs, zone, today) }
+}
+
+private fun summarizeConfirmedAppointments(
+    confirmed: List<AppointmentEntity>,
+    nowEpochMs: Long,
+    zone: ZoneId,
+    today: LocalDate = Instant.ofEpochMilli(nowEpochMs).atZone(zone).toLocalDate(),
+): ClientVisitSummary {
+    if (confirmed.isEmpty()) return NEW_CLIENT_SUMMARY
+    var lastPastMs: Long? = null
+    var nextUpcomingMs: Long? = null
+    for (appointment in confirmed) {
+        val start = appointment.startsAtEpochMs
+        if (start < nowEpochMs) {
+            if (lastPastMs == null || start > lastPastMs) lastPastMs = start
+        } else {
+            if (nextUpcomingMs == null || start < nextUpcomingMs) nextUpcomingMs = start
+        }
+    }
+    val lastDate = lastPastMs?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }
+    val nextDate = nextUpcomingMs?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }
+    val text = when {
+        lastDate != null && nextDate != null ->
+            "Veio ${formatShortDayMonth(lastDate, today.year)} · volta ${formatShortDayMonth(nextDate, today.year)}"
+        lastDate != null ->
+            "Veio ${formatShortDayMonth(lastDate, today.year)}"
+        nextDate != null ->
+            "Volta ${formatShortDayMonth(nextDate, today.year)}"
+        else ->
+            NEW_CLIENT_SUMMARY.text
+    }
+    return ClientVisitSummary(
+        text = text,
+        hasUpcoming = nextDate != null,
+        isTodayUpcoming = nextDate != null && nextDate == today,
+    )
+}
+
+/**
+ * Deriva o estado curto exibido à direita da linha do cliente na lista:
+ * - "Hoje, HH:mm" quando há horário confirmado hoje (primeiro de hoje ainda não passado; se todos de hoje já passaram, o último de hoje);
+ * - "Amanhã, HH:mm" para o dia seguinte;
+ * - "Qui, 18 dez" para os próximos 6 dias (2 a 6 dias à frente);
+ * - "Volta 16 dez" para datas além disso;
+ * - vazio quando não há horário confirmado hoje nem no futuro.
+ * Agendamentos cancelados são ignorados.
+ */
+internal fun buildClientStatus(
+    clientId: String,
+    appointments: List<AppointmentEntity>,
+    nowEpochMs: Long,
+    zone: ZoneId,
+): ClientStatusLabel {
+    val confirmed = appointments.filter { it.clientId == clientId && it.status == STATUS_CONFIRMED }
+    return summarizeClientStatus(confirmed, nowEpochMs, zone)
+}
+
+/** Calcula em uma passada o estado curto de todos os clientes que possuem agendamentos confirmados. */
+internal fun buildClientStatuses(
+    appointments: List<AppointmentEntity>,
+    nowEpochMs: Long,
+    zone: ZoneId,
+): Map<String, ClientStatusLabel> {
+    if (appointments.isEmpty()) return emptyMap()
+    val today = Instant.ofEpochMilli(nowEpochMs).atZone(zone).toLocalDate()
+    val todayStartMs = today.atStartOfDay(zone).toInstant().toEpochMilli()
+    val tomorrowStartMs = today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+    return appointments
+        .filter { it.status == STATUS_CONFIRMED }
+        .groupBy { it.clientId }
+        .mapValues { (_, list) -> summarizeClientStatus(list, nowEpochMs, zone, today, todayStartMs, tomorrowStartMs) }
+}
+
+private fun summarizeClientStatus(
+    confirmed: List<AppointmentEntity>,
+    nowEpochMs: Long,
+    zone: ZoneId,
+    today: LocalDate = Instant.ofEpochMilli(nowEpochMs).atZone(zone).toLocalDate(),
+    todayStartMs: Long = today.atStartOfDay(zone).toInstant().toEpochMilli(),
+    tomorrowStartMs: Long = today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli(),
+): ClientStatusLabel {
+    if (confirmed.isEmpty()) return EMPTY_CLIENT_STATUS
+
+    var firstTodayUpcomingMs: Long? = null
+    var lastTodayPastMs: Long? = null
+    var nextFutureMs: Long? = null
+
+    for (appointment in confirmed) {
+        val start = appointment.startsAtEpochMs
+        // Limites do dia em vez de converter o fuso de cada horário antigo.
+        if (start < todayStartMs) continue
+        if (start < tomorrowStartMs) {
+            if (start >= nowEpochMs) {
+                if (firstTodayUpcomingMs == null || start < firstTodayUpcomingMs) {
+                    firstTodayUpcomingMs = start
+                }
+            } else {
+                if (lastTodayPastMs == null || start > lastTodayPastMs) {
+                    lastTodayPastMs = start
+                }
+            }
+        } else {
+            if (nextFutureMs == null || start < nextFutureMs) {
+                nextFutureMs = start
+            }
+        }
+    }
+
+    val todayMs = firstTodayUpcomingMs ?: lastTodayPastMs
+    if (todayMs != null) {
+        val time = Instant.ofEpochMilli(todayMs).atZone(zone).toLocalTime()
+        return ClientStatusLabel(
+            text = "Hoje, ${time.format(CLIENT_TIME_FORMATTER)}",
+            isToday = true,
+        )
+    }
+
+    val futureMs = nextFutureMs ?: return EMPTY_CLIENT_STATUS
+    val futureZoned = Instant.ofEpochMilli(futureMs).atZone(zone)
+    val futureDate = futureZoned.toLocalDate()
+    val daysAhead = ChronoUnit.DAYS.between(today, futureDate)
+    val text = when {
+        daysAhead == 1L -> "Amanhã, ${futureZoned.toLocalTime().format(CLIENT_TIME_FORMATTER)}"
+        daysAhead in 2L..SHORT_STATUS_WEEKDAY_MAX_DAYS ->
+            "${CLIENT_SHORT_WEEKDAYS_PT_BR[futureDate.dayOfWeek.value - 1]}, ${formatShortDayMonth(futureDate, today.year)}"
+        else -> "Volta ${formatShortDayMonth(futureDate, today.year)}"
+    }
+    return ClientStatusLabel(
+        text = text,
+        isToday = false,
+    )
+}

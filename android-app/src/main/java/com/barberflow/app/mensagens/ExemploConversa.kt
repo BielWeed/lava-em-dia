@@ -1,0 +1,218 @@
+package com.barberflow.app.mensagens
+
+import com.barberflow.app.conversation.CAR_QUESTION
+import com.barberflow.app.conversation.CarSize
+import com.barberflow.app.conversation.ConversationStyles
+import com.barberflow.app.conversation.MenuChoice
+import com.barberflow.app.conversation.MenuCopy
+import com.barberflow.app.conversation.MenuSnapshot
+import com.barberflow.app.conversation.MessageTemplates
+import com.barberflow.app.conversation.dateWithWeekday
+import com.barberflow.app.conversation.formatWashDetail
+import com.barberflow.app.conversation.formatServiceDuration
+import com.barberflow.app.conversation.formatServicePrice
+import com.barberflow.app.conversation.joinBlocks
+import com.barberflow.app.conversation.paginateTimeSlots
+import com.barberflow.app.conversation.prependBusinessName
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
+import java.util.Locale
+
+enum class AutorBalao { CLIENTE, ROBO }
+
+data class BalaoExemplo(
+    val autor: AutorBalao,
+    val texto: String,
+    val hora: String,
+) {
+    val doRobo: Boolean get() = autor == AutorBalao.ROBO
+    val doCliente: Boolean get() = autor == AutorBalao.CLIENTE
+}
+
+private val EXEMPLO_LOCALE: Locale = Locale.forLanguageTag("pt-BR")
+private val EXEMPLO_DAY_MONTH_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM", EXEMPLO_LOCALE)
+
+private const val SAMPLE_CLIENT_NAME = "Carlos"
+private const val SAMPLE_SERVICE_NAME = "Lavagem completa"
+private const val SAMPLE_SERVICE_PRICE_CENTS = 7000L
+private const val SAMPLE_SERVICE_DURATION_MINUTES = 60
+private const val SAMPLE_CAR = "HB20 branco"
+private const val SAMPLE_CAR_TITLE = "HB20 branco (hatch)"
+private const val SAMPLE_SELECTED_TIME = "10:30"
+
+private val SAMPLE_SERVICES: List<MenuChoice> = listOf(
+    MenuChoice(
+        id = "full",
+        label = SAMPLE_SERVICE_NAME,
+        revision = "full",
+        detail = formatWashDetail(SAMPLE_SERVICE_PRICE_CENTS, SAMPLE_SERVICE_DURATION_MINUTES),
+    ),
+    MenuChoice(
+        id = "simple",
+        label = "Lavagem simples",
+        revision = "simple",
+        detail = formatWashDetail(4000L, 40),
+    ),
+)
+
+private val SAMPLE_TIME_SLOTS: List<String> = listOf(
+    "09:00",
+    "10:00",
+    SAMPLE_SELECTED_TIME,
+    "14:00",
+    "15:00",
+    "16:30",
+)
+
+private val DEFAULT_EXEMPLO_TODAY: LocalDate = LocalDate.of(2026, 9, 16)
+
+/**
+ * Monta uma conversa completa de ponta a ponta (16 balões, alternando cliente e robô)
+ * usando exatamente os mesmos estilos prontos e menus numerados que o robô real envia no WhatsApp.
+ *
+ * Função pura: não acessa banco nem rede; usa dados de exemplo em memória.
+ */
+fun exemploConversa(
+    estilo: String,
+    hoje: LocalDate = DEFAULT_EXEMPLO_TODAY,
+    nomeBarbearia: String = "",
+    chavePix: String = "",
+): List<BalaoExemplo> {
+    val selection = presetSelectionFor(estilo)
+
+    fun rendered(
+        key: String,
+        values: Map<String, String> = emptyMap(),
+        withClientName: Boolean = false,
+    ): String {
+        val styleBody = ConversationStyles.body(
+            key = key,
+            presetId = selection.stylePresetId,
+            emojis = selection.styleEmojis,
+            formal = selection.styleFormal,
+            concise = selection.styleConcise,
+            withClientName = withClientName,
+        )
+        return MessageTemplates.render(
+            key = key,
+            overrideBody = null,
+            values = values,
+            fallback = null,
+            styleBody = styleBody,
+        )
+    }
+
+    val amanha = hoje.plusDays(1)
+    val doisDias = hoje.plusDays(2)
+    val tresDias = hoje.plusDays(3)
+    val dateIso = amanha.toString()
+    val dateDisplay = dateWithWeekday(amanha)
+
+    val withEmojis = ConversationStyles.usesDecorativeEmojis(selection.stylePresetId)
+    val samplePrice = formatServicePrice(SAMPLE_SERVICE_PRICE_CENTS)
+    val clientValues = mapOf(
+        "client" to SAMPLE_CLIENT_NAME,
+        "name" to SAMPLE_CLIENT_NAME,
+    )
+    val professionalValues = clientValues + buildMap {
+        put("service", SAMPLE_SERVICE_NAME)
+        samplePrice?.let { put("price", it) }
+        put("car", SAMPLE_CAR_TITLE)
+    }
+    val dateValues = professionalValues + mapOf("date" to dateDisplay)
+    val fullValues = dateValues + buildMap {
+        put("time", SAMPLE_SELECTED_TIME)
+        formatServiceDuration(SAMPLE_SERVICE_DURATION_MINUTES, SAMPLE_SELECTED_TIME)?.let { put("duration", it) }
+    }
+
+    val servicesMenu = MenuSnapshot(kind = "SERVICES", items = SAMPLE_SERVICES)
+    val dateMenu = MenuSnapshot(
+        kind = "DATE",
+        items = listOf(
+            MenuChoice(amanha.toString(), "Amanhã ${amanha.format(EXEMPLO_DAY_MONTH_FORMATTER)}", amanha.toString()),
+            MenuChoice(doisDias.toString(), shortDayOptionLabel(doisDias), doisDias.toString()),
+            MenuChoice(tresDias.toString(), shortDayOptionLabel(tresDias), tresDias.toString()),
+        ),
+        hasBack = true,
+    )
+    val timePages = paginateTimeSlots(SAMPLE_TIME_SLOTS, withBack = true)
+    val timeMenu = MenuSnapshot(
+        kind = "TIME",
+        items = timePages.firstOrNull().orEmpty().map { slot -> MenuChoice(slot, slot, dateIso) },
+        page = 0,
+        hasMore = timePages.size > 1,
+        hasPrevious = false,
+        hasBack = true,
+    )
+
+    val askNameReply = joinBlocks(
+        prependBusinessName(rendered("greeting"), nomeBarbearia),
+        "Antes de começarmos, qual é o seu *nome*?",
+    )
+    val welcomeMenuReply = joinBlocks(
+        rendered("name_registered", clientValues),
+        rendered("menu_question"),
+        MenuCopy.MAIN_LINES,
+        MenuCopy.MAIN_FOOTER,
+    )
+    val carMenu = MenuSnapshot("CARS", CarSize.entries.map { MenuChoice(it.code, it.label, "size", if (it.examples.isEmpty()) "" else "(${it.examples})") })
+    val carReply = joinBlocks(CAR_QUESTION, carMenu.lines() + MenuCopy.menusFooter(true))
+    val servicesReply = joinBlocks(
+        "*$SAMPLE_CAR_TITLE*. O que vamos fazer?",
+        servicesMenu.lines(),
+        "${MenuCopy.SERVICE_INSTRUCTION}${MenuCopy.menusFooter(true)}",
+    )
+    val dateReply = joinBlocks(
+        rendered("choose_date", professionalValues),
+        dateMenu.lines(),
+        rendered("date_instruction_menus") + MenuCopy.menusFooter(true, dateMenu.backOptionNumber()),
+    )
+    val timeReply = joinBlocks(
+        rendered("choose_time", dateValues),
+        timeMenu.timeLines(withEmojis = withEmojis),
+        rendered("time_instruction_menus") + MenuCopy.menusFooter(true, timeMenu.backOptionNumber()),
+    )
+    val reviewSummary = listOf(
+        "*Serviço:* $SAMPLE_SERVICE_NAME",
+        "*Carro:* $SAMPLE_CAR_TITLE",
+        "*Dia:* $dateDisplay",
+        "*Hora:* $SAMPLE_SELECTED_TIME",
+    ).joinToString("\n")
+    val reviewReply = joinBlocks(
+        rendered("review", fullValues),
+        reviewSummary,
+        rendered("review_cta_menus"),
+    )
+    val confirmedDetailsValues = chavePix.trim().takeIf { it.isNotEmpty() }
+        ?.let { fullValues + ("pix" to it) }
+        ?: fullValues
+    val confirmedReply = joinBlocks(
+        rendered("confirmed", fullValues, withClientName = true),
+        rendered("confirmed_details_menus", confirmedDetailsValues),
+    )
+
+    return listOf(
+        BalaoExemplo(AutorBalao.CLIENTE, "Oi", "10:00"),
+        BalaoExemplo(AutorBalao.ROBO, askNameReply, "10:00"),
+        BalaoExemplo(AutorBalao.CLIENTE, SAMPLE_CLIENT_NAME, "10:01"),
+        BalaoExemplo(AutorBalao.ROBO, welcomeMenuReply, "10:01"),
+        BalaoExemplo(AutorBalao.CLIENTE, "1", "10:01"),
+        BalaoExemplo(AutorBalao.ROBO, carReply, "10:01"),
+        BalaoExemplo(AutorBalao.CLIENTE, SAMPLE_CAR, "10:02"),
+        BalaoExemplo(AutorBalao.ROBO, servicesReply, "10:02"),
+        BalaoExemplo(AutorBalao.CLIENTE, "1", "10:02"),
+        BalaoExemplo(AutorBalao.ROBO, dateReply, "10:02"),
+        BalaoExemplo(AutorBalao.CLIENTE, "1", "10:02"),
+        BalaoExemplo(AutorBalao.ROBO, timeReply, "10:02"),
+        BalaoExemplo(AutorBalao.CLIENTE, "3", "10:03"),
+        BalaoExemplo(AutorBalao.ROBO, reviewReply, "10:03"),
+        BalaoExemplo(AutorBalao.CLIENTE, "1", "10:03"),
+        BalaoExemplo(AutorBalao.ROBO, confirmedReply, "10:03"),
+    )
+}
+
+private fun shortDayOptionLabel(day: LocalDate): String {
+    val shortWeekday = day.dayOfWeek.getDisplayName(TextStyle.SHORT, EXEMPLO_LOCALE)
+    return "$shortWeekday ${day.format(EXEMPLO_DAY_MONTH_FORMATTER)}"
+}

@@ -1,0 +1,168 @@
+package com.barberflow.app.mensagens
+
+import com.barberflow.app.conversation.ConversationStyles
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+
+class ExemploConversaTest {
+
+    @Test
+    fun `default style produces 16 alternating bubbles in numbers-only mode from Oi to Horario confirmado`() {
+        val baloes = exemploConversa(ConversationStyles.PADRAO)
+
+        assertEquals(16, baloes.size)
+        baloes.forEachIndexed { index, balao ->
+            val expectedAuthor = if (index % 2 == 0) AutorBalao.CLIENTE else AutorBalao.ROBO
+            assertEquals("Balão $index deveria ser $expectedAuthor", expectedAuthor, balao.autor)
+            assertEquals(expectedAuthor == AutorBalao.ROBO, balao.doRobo)
+            assertEquals(expectedAuthor == AutorBalao.CLIENTE, balao.doCliente)
+            assertTrue("Texto do balão $index não pode ficar vazio", balao.texto.isNotBlank())
+            assertTrue("Hora do balão $index não pode ficar vazia", balao.hora.isNotBlank())
+            assertFalse("Não pode vazar placeholder no balão $index: ${balao.texto}", balao.texto.contains("{{"))
+            assertFalse("Não pode vazar chave de placeholder no balão $index: ${balao.texto}", balao.texto.contains("}}"))
+        }
+
+        assertEquals("Oi", baloes[0].texto)
+        assertTrue("Balão 2 deve perguntar o nome do cliente novo", baloes[1].texto.contains("nome"))
+        assertEquals("Carlos", baloes[2].texto)
+        assertTrue("Balão 4 deve saudar Carlos e mostrar menu principal", baloes[3].texto.contains("Carlos"))
+        assertTrue("Balão 4 deve trazer menu numerado", baloes[3].texto.contains("1️⃣ *Marcar lavagem*"))
+        assertEquals("1", baloes[4].texto)
+        assertTrue("Balão 6 deve listar serviços com Corte", baloes[7].texto.contains("1️⃣ Lavagem completa"))
+        assertTrue("Balão 6 deve trazer 0 Menu principal", baloes[7].texto.contains("0️⃣ Menu principal"))
+        assertEquals("1", baloes[8].texto)
+        assertTrue("Balão 8 deve oferecer Amanhã na escolha do dia", baloes[9].texto.contains("1️⃣ Amanhã"))
+        assertTrue("Balão 8 deve instruir resposta só por número", baloes[9].texto.contains("Responda com o *número* do dia."))
+        assertTrue("Balão 8 deve trazer 0 Menu principal", baloes[9].texto.contains("0️⃣ Menu principal"))
+        assertEquals("1", baloes[10].texto)
+        assertTrue("Balão 10 deve agrupar horários por Manhã", baloes[11].texto.contains("*🌅 Manhã*"))
+        assertTrue("Balão 10 deve agrupar horários por Tarde", baloes[11].texto.contains("*☀️ Tarde*"))
+        assertTrue("Balão 10 deve instruir resposta só por número", baloes[11].texto.contains("Responda com o *número* do horário."))
+        assertTrue("Balão 10 deve trazer 0 Menu principal", baloes[11].texto.contains("0️⃣ Menu principal"))
+        assertEquals("3", baloes[12].texto)
+        assertTrue("Balão 12 deve resumir serviço e profissional", baloes[13].texto.contains("*Serviço:* Lavagem completa"))
+        assertTrue("Balão 12 deve trazer o profissional João", baloes[13].texto.contains("*Carro:* HB20 branco (hatch)"))
+        assertTrue("Balão 12 deve trazer a hora escolhida (opção 3)", baloes[13].texto.contains("*Hora:* 10:30"))
+        assertTrue("Balão 12 deve oferecer confirmação numérica", baloes[13].texto.contains("1️⃣ *Confirmar*"))
+        assertTrue("Balão 12 deve trazer 0 Menu principal", baloes[13].texto.contains("0️⃣ Menu principal"))
+        assertFalse("Balão 12 não deve pedir texto livre confirmar", baloes[13].texto.contains("Digite *confirmar*"))
+        assertEquals("1", baloes[14].texto)
+
+        val ultimo = baloes.last().texto
+        assertTrue("Último balão deve conter Horário confirmado: $ultimo", ultimo.contains("Horário confirmado"))
+        assertTrue("Último balão deve conter o bloco visual de confirmação: $ultimo", ultimo.contains("✅ *Horário confirmado*"))
+        assertTrue("Último balão deve conter o dia: $ultimo", ultimo.contains("17/09/2026"))
+        assertTrue("Último balão deve conter a hora: $ultimo", ultimo.contains("10:30"))
+        assertTrue("Último balão deve conter o serviço: $ultimo", ultimo.contains("Lavagem completa"))
+        assertTrue("Último balão deve conter o profissional: $ultimo", ultimo.contains("HB20 branco (hatch)"))
+    }
+
+    @Test
+    fun `conversation changes across the four presets and legacy personalizado falls back to padrao`() {
+        val byStyle = ConversationStyles.presetIds.associateWith { style ->
+            exemploConversa(style)
+        }
+
+        byStyle.forEach { (style, baloes) ->
+            assertEquals("Estilo $style deve ter 16 balões", 16, baloes.size)
+            assertEquals("Estilo $style deve começar com Oi", "Oi", baloes.first().texto)
+            assertEquals("1", baloes[14].texto)
+            assertEquals(AutorBalao.ROBO, baloes.last().autor)
+        }
+
+        val botTranscripts = byStyle.values.map { list -> list.filter { it.doRobo }.map { it.texto } }
+        assertEquals("Cada estilo deve gerar uma conversa diferente", ConversationStyles.presetIds.size, botTranscripts.toSet().size)
+
+        val formal = byStyle.getValue(ConversationStyles.FORMAL)
+        assertTrue(formal[1].texto.contains("Que bom ter você no nosso lava-jato."))
+        assertTrue(formal.last().texto.contains("Horário confirmado, Carlos."))
+        assertFalse("Formal não deve exibir emojis decorativos nos cabeçalhos: ${formal[11].texto}", formal[11].texto.contains("🌅"))
+        assertFalse("Formal não deve exibir emojis decorativos na confirmação: ${formal.last().texto}", formal.last().texto.contains("📅"))
+
+        val descontraido = byStyle.getValue(ConversationStyles.DESCONTRAIDO)
+        assertTrue(descontraido[1].texto.contains("E aí, tudo joia?"))
+        assertTrue(descontraido.last().texto.contains("Fechou, Carlos!* Horário reservado, te esperamos!"))
+
+        val enxuto = byStyle.getValue(ConversationStyles.ENXUTO)
+        assertTrue(enxuto[9].texto.contains("Qual dia?"))
+        assertTrue(enxuto.last().texto.contains("*Carlos*, confirmado! Até lá."))
+        assertFalse("Curto e direto não deve exibir emojis decorativos nos cabeçalhos: ${enxuto[11].texto}", enxuto[11].texto.contains("🌅"))
+        assertFalse("Curto e direto não deve exibir emojis decorativos na confirmação: ${enxuto.last().texto}", enxuto.last().texto.contains("📅"))
+
+        val personalizado = exemploConversa(ConversationStyles.PERSONALIZADO)
+        assertEquals(byStyle.getValue(ConversationStyles.PADRAO), personalizado)
+    }
+
+    @Test
+    fun `reference date controls Amanha and formatted booking date`() {
+        val baloes = exemploConversa(
+            estilo = ConversationStyles.PADRAO,
+            hoje = LocalDate.of(2026, 12, 16),
+        )
+        assertTrue(baloes[9].texto.contains("1️⃣ Amanhã 17/12"))
+        assertTrue(baloes[13].texto.contains("*Dia:* quinta, 17/12/2026"))
+        assertTrue(baloes.last().texto.contains("📅 *Dia:* quinta, 17/12/2026"))
+    }
+
+    @Test
+    fun `preview shows service price and total value`() {
+        val padrao = exemploConversa(ConversationStyles.PADRAO)
+        assertTrue(padrao[7].texto.contains("1️⃣ Lavagem completa — R$ 70 · 1h"))
+        assertTrue(padrao[7].texto.contains("2️⃣ Lavagem simples — R$ 40 · 40 min"))
+        assertTrue(padrao.last().texto.contains("💰 *Valor total:* R$ 70"))
+
+        val formal = exemploConversa(ConversationStyles.FORMAL)
+        assertTrue(formal[7].texto.contains("1️⃣ Lavagem completa — R$ 70 · 1h"))
+        assertTrue(formal.last().texto.contains("*Valor total:* R$ 70"))
+        assertFalse(formal.last().texto.contains("💰"))
+    }
+
+    @Test
+    fun `pix key adds payment line only to confirmation details across all four presets`() {
+        val chave = "caixa@barbeariadolucas.com"
+        for (style in ConversationStyles.presetIds) {
+            val baloes = exemploConversa(style, chavePix = "  $chave  ")
+            assertEquals("Estilo $style deve ter 16 balões", 16, baloes.size)
+            baloes.dropLast(1).forEachIndexed { index, balao ->
+                assertFalse("Balão $index em $style não pode citar Pix: ${balao.texto}", balao.texto.contains("Pix"))
+                assertFalse("Balão $index em $style não pode citar a chave: ${balao.texto}", balao.texto.contains(chave))
+                assertFalse("Balão $index em $style não pode ter emoji de Pix: ${balao.texto}", balao.texto.contains("💸"))
+            }
+
+            val confirmacao = baloes.last().texto
+            assertFalse("Não pode vazar placeholder em $style: $confirmacao", confirmacao.contains("{{"))
+            assertFalse("Não pode vazar placeholder em $style: $confirmacao", confirmacao.contains("}}"))
+            if (ConversationStyles.usesDecorativeEmojis(style)) {
+                assertTrue(
+                    "Estilo $style deve mostrar linha do Pix com emoji após o profissional:\n$confirmacao",
+                    confirmacao.contains("(termina por volta de 11:30)\n💸 *Pagamento por Pix:* $chave\n\n"),
+                )
+            } else {
+                assertTrue(
+                    "Estilo $style deve mostrar linha do Pix sem emoji após o profissional:\n$confirmacao",
+                    confirmacao.contains("(termina por volta de 11:30)\n*Pagamento por Pix:* $chave\n\n"),
+                )
+                assertFalse("Estilo $style não deve exibir emoji de Pix:\n$confirmacao", confirmacao.contains("💸"))
+            }
+        }
+    }
+
+    @Test
+    fun `empty or blank pix key omits payment line across all four presets`() {
+        for (style in ConversationStyles.presetIds) {
+            val semPix = exemploConversa(style)
+            for (vazia in listOf("", "   ")) {
+                val baloes = exemploConversa(style, chavePix = vazia)
+                assertEquals("Estilo $style com chave '$vazia' deve ser igual ao padrão sem Pix", semPix, baloes)
+                baloes.forEachIndexed { index, balao ->
+                    assertFalse("Balão $index em $style não pode citar Pix: ${balao.texto}", balao.texto.contains("Pagamento por Pix"))
+                    assertFalse("Balão $index em $style não pode ter emoji de Pix: ${balao.texto}", balao.texto.contains("💸"))
+                    assertFalse("Balão $index em $style não pode vazar placeholder: ${balao.texto}", balao.texto.contains("{{"))
+                }
+            }
+        }
+    }
+}

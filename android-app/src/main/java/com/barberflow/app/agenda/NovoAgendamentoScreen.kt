@@ -1,0 +1,1552 @@
+package com.barberflow.app.agenda
+
+import com.barberflow.app.conversation.readCar
+import com.barberflow.app.conversation.MAX_CAR_LABEL_LENGTH
+import com.barberflow.app.conversation.CarSize
+import com.barberflow.app.conversation.CarReading
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.PersonAdd
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import com.barberflow.app.LocalOperationalExecutionState
+import com.barberflow.app.LocalPendingNotificationNavigation
+import com.barberflow.app.LocalStoreZoneLoaded
+import com.barberflow.app.barbearia.clientPhoneErrorText
+import com.barberflow.app.barbearia.findDuplicateClientByPhone
+import com.barberflow.app.barbearia.formatDuplicatePhoneWarning
+import com.barberflow.app.barbearia.formatPhone
+import com.barberflow.app.barbearia.isValidClientPhone
+import com.barberflow.app.barbearia.sortClientsForDisplay
+import com.barberflow.app.clientesconversas.candidatosDeCliente
+import com.barberflow.app.clientesconversas.sanitizeClientName
+import com.barberflow.app.data.AppDatabase
+import com.barberflow.app.data.AppointmentEntity
+import com.barberflow.app.data.BookingStore
+import com.barberflow.app.data.ClientEntity
+import com.barberflow.app.screens.AppData
+import com.barberflow.app.screens.ScreenHost
+import com.barberflow.app.ui.AoLadoOuEmbaixo
+import com.barberflow.app.ui.DicaDaBusca
+import com.barberflow.app.ui.FeedbackNotice
+import com.barberflow.app.ui.feedbackErrorMessage
+import com.barberflow.app.ui.finishDespiteRotation
+import com.barberflow.app.ui.updateScreenAfterSave
+import com.barberflow.app.ui.shell.Destination
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import java.time.Instant
+import java.util.UUID
+
+private const val INITIAL_VISIBLE_CLIENTS = 6
+private val CLIENT_PICKER_MAX_HEIGHT = 360.dp
+private const val CLOCK_REFRESH_MS = 30_000L
+
+/**
+ * Novo agendamento (tela 03 do desenho aprovado): escolhas por toque de cliente (com busca e
+ * cadastro rápido), serviço, barbeiro, dia (faixa + DatePicker) e horário livre (`freeSlots`).
+ * Assinatura congelada. [args] pré-preenche o que o toque de origem já sabia.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun NovoAgendamentoScreen(
+    db: AppDatabase,
+    data: AppData,
+    host: ScreenHost,
+    args: Destination.NovoAgendamento,
+    onBack: () -> Unit,
+) {
+    val zone = data.zone
+    val executionState = LocalOperationalExecutionState.current
+    val storeZoneLoaded = LocalStoreZoneLoaded.current
+    val pendingNotificationNavigationNow by rememberUpdatedState(LocalPendingNotificationNavigation.current)
+    fun isNotificationNavigationPending(): Boolean =
+        pendingNotificationNavigationNow || executionState?.pendingNotificationNavigation == true
+    val executionFailureSeq = executionState?.failureSeq ?: 0
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var nowEpochMs by remember { mutableLongStateOf(agendaNowEpochMs()) }
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                nowEpochMs = agendaNowEpochMs()
+                withContext(Dispatchers.Main.immediate) { delay(CLOCK_REFRESH_MS) }
+            }
+        }
+    }
+    val today = Instant.ofEpochMilli(nowEpochMs).atZone(zone).toLocalDate()
+
+    var clientId by rememberSaveable { mutableStateOf("") }
+    var clientSearch by rememberSaveable { mutableStateOf("") }
+    var showAllClients by rememberSaveable { mutableStateOf(false) }
+    var showNewClientDialog by rememberSaveable { mutableStateOf(false) }
+    var newClientName by rememberSaveable { mutableStateOf("") }
+    var newClientPhone by rememberSaveable { mutableStateOf("") }
+    var newClientPhoneError by rememberSaveable { mutableStateOf(false) }
+    var newClientSaveError by rememberSaveable { mutableStateOf<String?>(null) }
+    var duplicateNewClientId by rememberSaveable { mutableStateOf<String?>(null) }
+    // ID do cliente novo mantido entre rotação e repetição de toque; só renova ao salvar ou fechar o diálogo.
+    var pendingNewClientId by rememberSaveable { mutableStateOf(UUID.randomUUID().toString()) }
+    var savingNewClientId by rememberSaveable { mutableStateOf<String?>(null) }
+    var savingNewClientFailureSeq by rememberSaveable { mutableIntStateOf(0) }
+
+    var professionalId by rememberSaveable { mutableStateOf(args.professionalId.orEmpty()) }
+    var serviceId by rememberSaveable { mutableStateOf("") }
+    var carLabel by rememberSaveable { mutableStateOf("") }
+    var carSizeCode by rememberSaveable { mutableStateOf("") }
+    var carOfClientId by rememberSaveable { mutableStateOf("") }
+    val initialDate = initialBookingDate(args.date, today)
+    var userSelectedDate by rememberSaveable { mutableStateOf(false) }
+    var userClearedInitialDate by rememberSaveable { mutableStateOf(false) }
+    var selectedDateText by rememberSaveable { mutableStateOf(initialDate.toString()) }
+    var selectedTimeText by rememberSaveable {
+        mutableStateOf(parseIsoTimeOrNull(args.time)?.format(TIME_FORMATTER).orEmpty())
+    }
+    var showDatePicker by rememberSaveable { mutableStateOf(false) }
+    var showTimePicker by rememberSaveable { mutableStateOf(false) }
+    var encaixeError by rememberSaveable { mutableStateOf<String?>(null) }
+    var reserveError by rememberSaveable { mutableStateOf<String?>(null) }
+    // ID idempotente do novo agendamento: preserva em rotação/segundo toque e muda ao trocar a escolha ou concluir.
+    var pendingAppointmentId by rememberSaveable(
+        clientId,
+        serviceId,
+        professionalId,
+        selectedDateText,
+        selectedTimeText,
+    ) {
+        mutableStateOf(UUID.randomUUID().toString())
+    }
+    // Agendamento que esta tela mandou gravar: se girar no meio, fecha a tela quando ele chegar do banco.
+    var savingAppointmentId by rememberSaveable { mutableStateOf<String?>(null) }
+    var savingAppointmentFailureSeq by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(zone, today, initialDate, storeZoneLoaded, host.busy, savingAppointmentId) {
+        // Sem fuso salvo ainda (ou durante gravação), o fallback de São Paulo não pode descartar o dia nem o marcador.
+        if (!storeZoneLoaded || host.busy) return@LaunchedEffect
+        val currentSelected = parseIsoDateOrDefault(selectedDateText, initialDate)
+        val fellBehindToday = currentSelected.isBefore(today)
+        // Se o dia escolhido já passou no fuso da barbearia (ex.: app morto antes de gravar e reaberto no dia seguinte),
+        // acerta a data e limpa a hora mesmo com marcador; mantém o marcador para fechar se o banco ainda trouxer o registro.
+        if (savingAppointmentId != null && !fellBehindToday) return@LaunchedEffect
+        val expected = when {
+            fellBehindToday -> {
+                userSelectedDate = false
+                userClearedInitialDate = true
+                today
+            }
+            !userSelectedDate -> if (userClearedInitialDate) today else initialDate
+            else -> currentSelected
+        }
+        val expectedText = expected.toString()
+        if (selectedDateText != expectedText) {
+            selectedDateText = expectedText
+            if (fellBehindToday) {
+                selectedTimeText = ""
+                encaixeError = null
+                reserveError = null
+            }
+        }
+    }
+    val permitirEncaixe by rememberPermitirEncaixe()
+
+    val activeProfessionals = remember(data.professionals) { data.professionals.filter { it.active } }
+    val activeServices = remember(data.services) { data.services.filter { it.active } }
+
+    LaunchedEffect(data.professionalsLoaded, data.professionals) {
+        if (data.professionalsLoaded) {
+            if (professionalId.isNotEmpty() && activeProfessionals.none { it.id == professionalId }) {
+                professionalId = ""
+            } else if (professionalId.isEmpty() && activeProfessionals.size == 1) {
+                professionalId = activeProfessionals.first().id
+            }
+        }
+    }
+
+    LaunchedEffect(data.servicesLoaded, data.services) {
+        if (data.servicesLoaded) {
+            if (serviceId.isNotEmpty() && activeServices.none { it.id == serviceId }) {
+                serviceId = ""
+            } else if (serviceId.isEmpty() && activeServices.size == 1) {
+                serviceId = activeServices.first().id
+            }
+        }
+    }
+
+    val selectedClient = data.clients.find { it.id == clientId }
+    val selectedService = activeServices.find { it.id == serviceId }
+    val selectedDate = maxOf(today, parseIsoDateOrDefault(selectedDateText, initialDate))
+    val selectedLocalTime = parseIsoTimeOrNull(selectedTimeText)
+
+    // Lava-jato: as vagas são iguais, então a tela mostra os horários de todas e escolhe sozinha a primeira livre.
+    val bays = remember(activeProfessionals, professionalId) {
+        if (onlyBays(activeProfessionals)) activeProfessionals else activeProfessionals.filter { it.id == professionalId }
+    }
+    val selectedProfessional = if (onlyBays(activeProfessionals)) {
+        remember(bays, selectedDate, selectedLocalTime, selectedService, permitirEncaixe, nowEpochMs, zone, data.workingHours, data.timeBlocks, data.appointments) {
+            firstFreeBay(bays, selectedDate, selectedLocalTime, selectedService, permitirEncaixe, nowEpochMs, zone, data.workingHours, data.timeBlocks, data.appointments)
+        } ?: bays.first()
+    } else {
+        bays.firstOrNull()
+    }
+
+    val sizedServices = remember(activeServices) { activeServices.any { it.carSize.isNotEmpty() } }
+    val carSize = CarSize.of(carSizeCode)
+    val offeredServices = remember(activeServices, carSizeCode, sizedServices) {
+        activeServices.filter { it.carSize.isEmpty() || it.carSize == carSizeCode }
+    }
+    // Quem já veio aparece com o carro da última vez; trocar de cliente troca o carro.
+    LaunchedEffect(clientId, sizedServices) {
+        if (!sizedServices || clientId == carOfClientId) return@LaunchedEffect
+        val last = if (clientId.isEmpty()) null else withContext(Dispatchers.IO) { db.dao().lastAppointmentWithCar(clientId) }
+        // O carro na tela era do cliente anterior: nunca passa para o próximo. Digitado antes de escolher alguém, fica.
+        if (carOfClientId.isNotEmpty()) {
+            carLabel = ""
+            carSizeCode = ""
+        }
+        carOfClientId = clientId
+        if (last != null && carLabel.isBlank() && carSizeCode.isEmpty()) {
+            carLabel = last.car
+            carSizeCode = carSizeOfBooking(last, data.services)?.code.orEmpty()
+        }
+    }
+    LaunchedEffect(carSizeCode, activeServices) {
+        val chosen = activeServices.find { it.id == serviceId } ?: return@LaunchedEffect
+        if (chosen.carSize.isEmpty() || chosen.carSize == carSizeCode) return@LaunchedEffect
+        // Mesmo serviço no tamanho novo: muda o preço e o tempo, não a escolha.
+        serviceId = offeredServices.firstOrNull { it.name == chosen.name }?.id.orEmpty()
+    }
+
+    val availableSlots = remember(
+        selectedDate,
+        selectedService,
+        bays,
+        nowEpochMs,
+        zone,
+        data.workingHours,
+        data.timeBlocks,
+        data.appointments,
+    ) {
+        bays.flatMap { bay ->
+            bookingFreeSlots(
+                date = selectedDate,
+                service = selectedService,
+                professional = bay,
+                nowEpochMs = nowEpochMs,
+                zone = zone,
+                workingHours = data.workingHours,
+                blocks = data.timeBlocks,
+                appointments = data.appointments,
+            )
+        }.distinct().sorted()
+    }
+
+    val selectedEncaixeValid = remember(
+        permitirEncaixe,
+        selectedDate,
+        selectedLocalTime,
+        selectedService,
+        selectedProfessional,
+        nowEpochMs,
+        zone,
+        data.workingHours,
+        data.timeBlocks,
+        data.appointments,
+    ) {
+        if (!permitirEncaixe || selectedLocalTime == null || selectedService == null ||
+            !selectedService.active || selectedService.durationMinutes <= 0 ||
+            selectedProfessional == null || !selectedProfessional.active
+        ) {
+            false
+        } else {
+            encaixeValido(
+                date = selectedDate,
+                start = selectedLocalTime,
+                durationMs = selectedService.durationMinutes * 60_000L,
+                nowEpochMs = nowEpochMs,
+                zone = zone,
+                workingHours = data.workingHours,
+                blocks = data.timeBlocks,
+                appointments = data.appointments,
+                professionalId = selectedProfessional.id,
+            ) == EncaixeResultado.Ok
+        }
+    }
+    val readySlot = selectedLocalTime?.takeIf { it in availableSlots || selectedEncaixeValid }
+    val selectedEncaixe = readySlot?.takeIf { it !in availableSlots }
+
+    // Só reconcilia depois que o expediente do profissional chegou do banco: os Flows de serviços, equipe e
+    // expediente não têm ordem garantida (ex.: o app volta depois de o Android matá-lo), e com o expediente ainda
+    // ausente a lista de livres é vazia e apagaria o horário que o toque de origem já trazia.
+    val hoursLoaded = selectedProfessional != null &&
+        data.timeBlocksLoaded &&
+        data.appointmentsLoaded &&
+        data.workingHours.any { it.professionalId == selectedProfessional.id }
+    LaunchedEffect(
+        data.servicesLoaded,
+        data.professionalsLoaded,
+        selectedService?.id,
+        selectedProfessional?.id,
+        selectedDate,
+        availableSlots,
+        selectedEncaixeValid,
+        hoursLoaded,
+        permitirEncaixe,
+        storeZoneLoaded,
+        host.busy,
+    ) {
+        if (storeZoneLoaded && !host.busy && hoursLoaded && selectedService != null && selectedProfessional != null && selectedLocalTime != null) {
+            if (readySlot == null) {
+                selectedTimeText = ""
+            }
+        }
+        if (!permitirEncaixe) {
+            encaixeError = null
+            showTimePicker = false
+        } else if (data.servicesLoaded && data.professionalsLoaded && (selectedService == null || selectedProfessional == null)) {
+            showTimePicker = false
+        }
+    }
+
+    LaunchedEffect(host.busy, savingAppointmentId, savingAppointmentFailureSeq, executionFailureSeq) {
+        if (savingAppointmentId == null || host.busy) return@LaunchedEffect
+        if (executionFailureSeq < savingAppointmentFailureSeq) {
+            // O Android matou o app e o contador recomeçou: ainda não se sabe se gravou, quem responde é o banco.
+            savingAppointmentFailureSeq = executionFailureSeq
+        } else if (executionFailureSeq != savingAppointmentFailureSeq) {
+            savingAppointmentId = null
+        }
+    }
+    LaunchedEffect(host.busy, savingNewClientId, savingNewClientFailureSeq, executionFailureSeq) {
+        if (savingNewClientId == null || host.busy) return@LaunchedEffect
+        if (executionFailureSeq < savingNewClientFailureSeq) {
+            // O Android matou o app e o contador recomeçou: ainda não se sabe se gravou, quem responde é o banco.
+            savingNewClientFailureSeq = executionFailureSeq
+        } else if (executionFailureSeq != savingNewClientFailureSeq) {
+            savingNewClientId = null
+            // O aviso geral ficaria atrás do diálogo aberto, exceto quando uma notificação pendente vai sair da tela.
+            if (showNewClientDialog && !isNotificationNavigationPending()) {
+                executionState?.claimFailure()?.let { newClientSaveError = it }
+            }
+        }
+    }
+
+    LaunchedEffect(data.appointmentsLoaded, host.busy, savingAppointmentId, data.appointments) {
+        val pendingId = savingAppointmentId ?: return@LaunchedEffect
+        if (!data.appointmentsLoaded || host.busy) return@LaunchedEffect
+        if (data.appointments.any { it.id == pendingId }) {
+            savingAppointmentId = null
+            pendingAppointmentId = UUID.randomUUID().toString()
+            reserveError = null
+            onBack()
+        }
+    }
+    LaunchedEffect(data.clientsLoaded, showNewClientDialog, host.busy, savingNewClientId, data.clients) {
+        val pendingId = savingNewClientId ?: return@LaunchedEffect
+        if (!data.clientsLoaded || !showNewClientDialog || host.busy) return@LaunchedEffect
+        if (data.clients.any { it.id == pendingId }) {
+            savingNewClientId = null
+            pendingNewClientId = UUID.randomUUID().toString()
+            clientId = pendingId
+            clientSearch = ""
+            reserveError = null
+            savingAppointmentId = null
+            showNewClientDialog = false
+            newClientName = ""
+            newClientPhone = ""
+            newClientPhoneError = false
+            newClientSaveError = null
+            duplicateNewClientId = null
+        }
+    }
+
+    val dayChips = remember(selectedDate, today) { buildBookingDayStrip(selectedDate, today) }
+    // A lista de escolha esconde provisórios do robô com conversa (como a aba Clientes); a checagem de telefone repetido olha todos.
+    val allSortedClients = remember(data.clients) { sortClientsForDisplay(data.clients) }
+    val selectableClients = remember(data.clients, data.messagingBindings) {
+        candidatosDeCliente(data.clients, data.messagingBindings)
+    }
+    val filteredClients = remember(selectableClients, clientSearch) { filterClients(selectableClients, clientSearch) }
+
+    val density = LocalDensity.current
+    val imeInsets = WindowInsets.ime
+    // Com teclado aberto ou tela baixa o rodapé entra no scroll; derivedStateOf evita recompor a cada quadro da animação.
+    val imeOpen by remember(imeInsets, density) { derivedStateOf { imeInsets.getBottom(density) > 0 } }
+    val scrollFooter = LocalConfiguration.current.screenHeightDp < 480 || imeOpen
+    val confirmFooter: @Composable () -> Unit = {
+        Surface(color = MaterialTheme.colorScheme.surface) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(if (imeOpen) Modifier else Modifier.navigationBarsPadding())
+                        .padding(horizontal = 24.dp, vertical = 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    val faltando = listOfNotNull(
+                        "o cliente".takeIf { selectedClient == null },
+                        "o tamanho do carro".takeIf { sizedServices && carSize == null },
+                        "o serviço".takeIf { selectedService == null },
+                        "o profissional".takeIf { selectedProfessional == null && activeProfessionals.isNotEmpty() },
+                        "o horário".takeIf { readySlot == null },
+                    )
+                    // Com o botão cinza, a tela diz o que falta em vez de deixar a pessoa procurar.
+                    val oQueFalta = when (faltando.size) {
+                        0 -> null
+                        4 -> if (sizedServices) "Escolha cliente, tamanho do carro, serviço e horário" else "Escolha cliente, serviço, profissional e horário"
+                        1 -> "Falta escolher ${faltando.single()}"
+                        else -> "Falta escolher ${faltando.dropLast(1).joinToString(", ")} e ${faltando.last()}"
+                    }
+                    val temResumo = selectedService != null && readySlot != null
+                    val summaryText = if (selectedService != null && readySlot != null) {
+                        formatBookingSummaryLine(
+                            date = selectedDate,
+                            today = today,
+                            startTime = readySlot,
+                            durationMinutes = selectedService.durationMinutes,
+                            priceCents = selectedService.priceCents,
+                        )
+                    } else {
+                        oQueFalta.orEmpty()
+                    }
+                    Text(
+                        text = summaryText,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = if (temResumo) FontWeight.Medium else FontWeight.Normal,
+                        color = if (temResumo) {
+                            MaterialTheme.colorScheme.onSurface
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (temResumo && oQueFalta != null) {
+                        Text(
+                            text = oQueFalta,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    reserveError?.takeIf { it.isNotBlank() }?.let { message ->
+                        Text(
+                            text = message,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            textAlign = TextAlign.Center,
+                            // Lido em voz alta pelo TalkBack, como a faixa fazia antes.
+                            modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Assertive },
+                        )
+                    }
+                    val canSave = !host.busy &&
+                        selectedClient != null &&
+                        selectedProfessional != null &&
+                        selectedService != null &&
+                        readySlot != null
+                    Button(
+                        onClick = {
+                            if (host.busy || executionState?.inFlight?.get() == true) return@Button
+                            val client = selectedClient ?: return@Button
+                            val professional = selectedProfessional ?: return@Button
+                            val service = selectedService ?: return@Button
+                            val slot = readySlot ?: return@Button
+                            val date = selectedDate
+                            val car = if (carSize == null) "" else carLabel.trim().ifEmpty { carSize.label }
+                            val apptId = pendingAppointmentId
+                            reserveError = null
+                            savingAppointmentFailureSeq = executionState?.failureSeq ?: 0
+                            savingAppointmentId = apptId
+                            host.execute {
+                                val startEpochMs = unambiguousEpochMs(date, slot, zone)
+                                val currentNow = agendaNowEpochMs()
+                                if (startEpochMs == null) {
+                                    val errorMessage = encaixeMensagemErro(EncaixeResultado.ForaDoExpediente).orEmpty()
+                                    val showInHost = try {
+                                        withContext(Dispatchers.Main) {
+                                            if (savingAppointmentId == apptId) savingAppointmentId = null
+                                            if (isNotificationNavigationPending()) {
+                                                true
+                                            } else {
+                                                nowEpochMs = currentNow
+                                                selectedTimeText = ""
+                                                reserveError = errorMessage
+                                                false
+                                            }
+                                        }
+                                    } catch (_: CancellationException) {
+                                        true
+                                    }
+                                    if (showInHost) throw FeedbackNotice(errorMessage) else ""
+                                } else if (startEpochMs <= currentNow) {
+                                    val showInHost = try {
+                                        withContext(Dispatchers.Main) {
+                                            if (savingAppointmentId == apptId) savingAppointmentId = null
+                                            if (isNotificationNavigationPending()) {
+                                                true
+                                            } else {
+                                                nowEpochMs = currentNow
+                                                selectedTimeText = ""
+                                                reserveError = PAST_SLOT_ERROR_MESSAGE
+                                                false
+                                            }
+                                        }
+                                    } catch (_: CancellationException) {
+                                        true
+                                    }
+                                    if (showInHost) throw FeedbackNotice(PAST_SLOT_ERROR_MESSAGE) else ""
+                                } else {
+                                    val saved = try {
+                                        // Sobrevive ao giro enquanto grava; na tela recriada, savingAppointmentId fecha a tela quando chegar.
+                                        finishDespiteRotation {
+                                            BookingStore(db).reserve(
+                                                AppointmentEntity(
+                                                    id = apptId,
+                                                    clientId = client.id,
+                                                    professionalId = professional.id,
+                                                    serviceId = service.id,
+                                                    startsAtEpochMs = startEpochMs,
+                                                    endsAtEpochMs = startEpochMs + service.durationMinutes * 60_000L,
+                                                    status = STATUS_CONFIRMED,
+                                                    priceCents = 0L,
+                                                    car = car,
+                                                ),
+                                            ).also { ok ->
+                                                if (ok) executionState?.markCommitted()
+                                            }
+                                        }
+                                    } catch (error: Exception) {
+                                        if (error !is CancellationException) {
+                                            try {
+                                                withContext(Dispatchers.Main) {
+                                                    if (savingAppointmentId == apptId) savingAppointmentId = null
+                                                }
+                                            } catch (_: CancellationException) {
+                                                // Tela descartada pelo giro: segue relançando o erro original para o host.
+                                            }
+                                        }
+                                        throw error
+                                    }
+                                    if (saved) {
+                                        updateScreenAfterSave {
+                                            savingAppointmentId = null
+                                            pendingAppointmentId = UUID.randomUUID().toString()
+                                            reserveError = null
+                                            onBack()
+                                        }
+                                        "Agendamento salvo."
+                                    } else {
+                                        val unavailableMessage = "Horário indisponível. Confira expediente e conflitos."
+                                        val showInHost = try {
+                                            withContext(Dispatchers.Main) {
+                                                if (savingAppointmentId == apptId) savingAppointmentId = null
+                                                if (isNotificationNavigationPending()) {
+                                                    true
+                                                } else {
+                                                    reserveError = unavailableMessage
+                                                    false
+                                                }
+                                            }
+                                        } catch (_: CancellationException) {
+                                            true
+                                        }
+                                        if (showInHost) throw FeedbackNotice(unavailableMessage) else ""
+                                    }
+                                }
+                            }
+                        },
+                        enabled = canSave,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 56.dp)
+                            .semantics { oQueFalta?.let { stateDescription = it } },
+                        shape = MaterialTheme.shapes.medium,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                        ),
+                    ) {
+                        Text(
+                            text = "Confirmar agendamento",
+                            style = MaterialTheme.typography.titleMedium,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .imePadding(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 12.dp, end = 24.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(
+                onClick = { if (!host.busy) onBack() },
+                enabled = !host.busy,
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Close,
+                    contentDescription = "Fechar",
+                    tint = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            Text(
+                text = "Novo agendamento",
+                // Em 320 dp com letra 2x, "agendamento" em 20sp não cabe ao lado do Fechar e partiria no meio.
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontSize = if (density.fontScale > 1.5f && LocalConfiguration.current.screenWidthDp < 360) 18.sp else 20.sp,
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { heading() },
+            )
+        }
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(top = 8.dp, bottom = if (scrollFooter) 0.dp else 8.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            // --- Cliente ---
+            Column(
+                modifier = Modifier.padding(horizontal = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                AgendaSectionLabel("Cliente")
+                if (selectedClient != null) {
+                    SelectedClientCard(
+                        client = selectedClient,
+                        enabled = !host.busy,
+                        onChangeClient = {
+                            clientId = ""
+                            clientSearch = ""
+                            reserveError = null
+                            savingAppointmentId = null
+                        },
+                    )
+                } else {
+                    ClientPickerSection(
+                        totalClients = selectableClients.size,
+                        filteredClients = filteredClients,
+                        searchQuery = clientSearch,
+                        showAll = showAllClients,
+                        clientsLoaded = data.clientsLoaded,
+                        enabled = !host.busy,
+                        onSearchChange = { clientSearch = it },
+                        onToggleShowAll = { showAllClients = true },
+                        onSelectClient = { picked ->
+                            if (host.busy) return@ClientPickerSection
+                            clientId = picked.id
+                            clientSearch = ""
+                            reserveError = null
+                            savingAppointmentId = null
+                        },
+                        onRequestNewClient = {
+                            if (host.busy) return@ClientPickerSection
+                            val trimmed = clientSearch.trim()
+                            if (trimmed.isNotEmpty()) {
+                                if (trimmed.all { it.isDigit() || it in " ()-+" }) {
+                                    newClientName = ""
+                                    newClientPhone = trimmed
+                                } else {
+                                    newClientName = trimmed
+                                    newClientPhone = ""
+                                }
+                            } else {
+                                newClientName = ""
+                                newClientPhone = ""
+                            }
+                            newClientPhoneError = false
+                            newClientSaveError = null
+                            duplicateNewClientId = null
+                            savingNewClientId = null
+                            pendingNewClientId = UUID.randomUUID().toString()
+                            showNewClientDialog = true
+                        },
+                    )
+                }
+            }
+
+            // --- Carro ---
+            if (sizedServices) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    AgendaSectionLabel("Carro")
+                    OutlinedTextField(
+                        value = carLabel,
+                        onValueChange = {
+                            val before = (readCar(carLabel) as? CarReading.Known)?.car?.size?.code
+                            carLabel = it.replace('\n', ' ').take(MAX_CAR_LABEL_LENGTH)
+                            val read = (readCar(carLabel) as? CarReading.Known)?.car?.size?.code
+                            // O modelo marca o tamanho só quando muda: acrescentar a cor não desfaz a escolha do dono.
+                            if (read != before) {
+                                if (read != null) carSizeCode = read else if (carSizeCode == before) carSizeCode = ""
+                            }
+                        },
+                        readOnly = host.busy,
+                        label = { Text("Modelo e cor") },
+                        placeholder = { Text("HB20 branco") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        CarSize.entries.filter { size -> activeServices.any { it.carSize == size.code } }.forEach { size ->
+                            SelectableChip(
+                                label = size.label,
+                                selected = size.code == carSizeCode,
+                                enabled = !host.busy,
+                                onClick = {
+                                    if (host.busy) return@SelectableChip
+                                    carSizeCode = size.code
+                                    reserveError = null
+                                    savingAppointmentId = null
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+
+            // --- Serviço ---
+            Column(
+                modifier = Modifier.padding(horizontal = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                AgendaSectionLabel("Serviço")
+                if (activeServices.isEmpty()) {
+                    if (data.servicesLoaded) {
+                        EmptySelectionHint("Nenhum serviço ativo cadastrado. Cadastre em Lava-jato.")
+                    }
+                } else {
+                    if (sizedServices && carSize == null) EmptySelectionHint("Escolha o tamanho do carro para ver os serviços.")
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        offeredServices.forEach { service ->
+                            SelectableChip(
+                                label = "${service.name} · ${service.durationMinutes} min · ${formatPriceBrl(service.priceCents)}",
+                                selected = service.id == serviceId,
+                                enabled = !host.busy,
+                                maxLines = Int.MAX_VALUE,
+                                onClick = {
+                                    if (host.busy) return@SelectableChip
+                                    serviceId = service.id
+                                    encaixeError = null
+                                    reserveError = null
+                                    savingAppointmentId = null
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+
+            // --- Com quem ---
+            if (!onlyBays(activeProfessionals)) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    AgendaSectionLabel(if (activeProfessionals.isEmpty()) "Dias e horários" else "Com quem")
+                    if (activeProfessionals.isEmpty()) {
+                        if (data.professionalsLoaded) {
+                            EmptySelectionHint("Faltam os dias e horários. Cadastre em Lava-jato.")
+                        }
+                    } else {
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            activeProfessionals.forEach { professional ->
+                                SelectableChip(
+                                    label = professional.name,
+                                    maxLines = Int.MAX_VALUE,
+                                    selected = professional.id == professionalId,
+                                    enabled = !host.busy,
+                                    onClick = {
+                                        if (host.busy) return@SelectableChip
+                                        professionalId = professional.id
+                                        encaixeError = null
+                                        reserveError = null
+                                        savingAppointmentId = null
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // --- Quando (dia + horários livres) ---
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                AgendaSectionLabel("Quando", modifier = Modifier.padding(horizontal = 24.dp))
+                BookingDaySelectorRow(
+                    days = dayChips,
+                    enabled = !host.busy,
+                    contentPadding = PaddingValues(horizontal = 24.dp),
+                    onSelectDate = { picked ->
+                        if (host.busy) return@BookingDaySelectorRow
+                        userSelectedDate = picked != today
+                        userClearedInitialDate = true
+                        selectedDateText = picked.toString()
+                        encaixeError = null
+                        reserveError = null
+                        savingAppointmentId = null
+                    },
+                    onOpenDatePicker = { if (!host.busy) showDatePicker = true },
+                )
+
+                Column(
+                    modifier = Modifier.padding(horizontal = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    if (selectedProfessional != null && selectedService != null) {
+                        Text(
+                            text = if (onlyBays(activeProfessionals)) "Horários livres" else "Horários livres de ${safeDisplayName(selectedProfessional.name, DEFAULT_PROFESSIONAL_NAME)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        TimeSlotGrid(
+                            slots = availableSlots,
+                            selectedTime = selectedLocalTime,
+                            enabled = !host.busy,
+                            onSelectTime = { slot ->
+                                if (host.busy) return@TimeSlotGrid
+                                selectedTimeText = slot.format(TIME_FORMATTER)
+                                encaixeError = null
+                                reserveError = null
+                                savingAppointmentId = null
+                            },
+                            emptyMessage = if (onlyBays(activeProfessionals)) "Sem horários livres neste dia. Escolha outra data." else "Sem horários livres neste dia. Escolha outra data ou outro profissional.",
+                            hideEmptyState = selectedEncaixe != null,
+                        )
+                        if (permitirEncaixe) {
+                            EncaixeSlotControls(
+                                selectedEncaixe = selectedEncaixe,
+                                errorMessage = encaixeError,
+                                enabled = !host.busy,
+                                onOpenTimePicker = { if (!host.busy) showTimePicker = true },
+                            )
+                        }
+                    } else {
+                        EmptySelectionHint(if (activeProfessionals.isEmpty() || onlyBays(activeProfessionals)) "Escolha o serviço para ver os horários livres." else "Escolha o serviço e o profissional para ver os horários livres.")
+                    }
+                }
+            }
+
+            if (scrollFooter) {
+                confirmFooter()
+            } else {
+                Spacer(Modifier.height(8.dp))
+            }
+        }
+
+        if (!scrollFooter) {
+            confirmFooter()
+        }
+    }
+
+    if (showDatePicker) {
+        AgendaDatePickerDialog(
+            initialDate = selectedDate,
+            minDate = today,
+            onDismiss = { showDatePicker = false },
+            onSelect = { picked ->
+                userSelectedDate = picked != today
+                userClearedInitialDate = true
+                selectedDateText = picked.toString()
+                showDatePicker = false
+                encaixeError = null
+                reserveError = null
+                savingAppointmentId = null
+            },
+        )
+    }
+
+    if (showTimePicker && permitirEncaixe && selectedProfessional != null && selectedService != null) {
+        val initialTime = remember(selectedDate, selectedProfessional.id, selectedLocalTime, availableSlots, data.workingHours) {
+            defaultEncaixePickerTime(
+                selectedTime = selectedLocalTime,
+                availableSlots = availableSlots,
+                date = selectedDate,
+                workingHours = data.workingHours,
+                professionalId = selectedProfessional.id,
+            )
+        }
+        AgendaTimePickerDialog(
+            initialTime = initialTime,
+            onDismiss = { showTimePicker = false },
+            onSelect = { picked ->
+                showTimePicker = false
+                reserveError = null
+                val currentNow = agendaNowEpochMs()
+                nowEpochMs = currentNow
+                val resultado = if (unambiguousEpochMs(selectedDate, picked, zone) == null) {
+                    EncaixeResultado.ForaDoExpediente
+                } else {
+                    val results = bays.map { bay -> encaixeValido(
+                        date = selectedDate,
+                        start = picked,
+                        durationMs = selectedService.durationMinutes * 60_000L,
+                        nowEpochMs = currentNow,
+                        zone = zone,
+                        workingHours = data.workingHours,
+                        blocks = data.timeBlocks,
+                        appointments = data.appointments,
+                        professionalId = bay.id,
+                    ) }
+                    results.firstOrNull { it == EncaixeResultado.Ok } ?: results.first()
+                }
+                if (resultado == EncaixeResultado.Ok) {
+                    selectedTimeText = picked.format(TIME_FORMATTER)
+                    encaixeError = null
+                    savingAppointmentId = null
+                } else {
+                    encaixeError = encaixeMensagemErro(resultado)
+                }
+            },
+        )
+    }
+
+    if (showNewClientDialog) {
+        val duplicateNewClient = duplicateNewClientId?.let { id -> allSortedClients.find { it.id == id } }
+        fun saveNewClient() {
+            if (host.busy || executionState?.inFlight?.get() == true || !data.clientsLoaded) return
+            val trimmedName = sanitizeClientName(newClientName)
+            val trimmedPhone = newClientPhone.trim()
+            newClientSaveError = null
+            if (trimmedName.isEmpty()) return
+            if (!isValidClientPhone(trimmedPhone)) {
+                newClientPhoneError = true
+                return
+            }
+            newClientPhoneError = false
+            val createdId = pendingNewClientId
+            savingNewClientFailureSeq = executionState?.failureSeq ?: 0
+            savingNewClientId = createdId
+            host.execute {
+                val saveFailure = try {
+                    require(trimmedName.isNotBlank())
+                    // Sobrevive ao giro enquanto grava; na tela recriada, savingNewClientId fecha o diálogo e seleciona o cliente.
+                    finishDespiteRotation {
+                        db.dao().saveClient(ClientEntity(createdId, trimmedName, trimmedPhone))
+                        executionState?.markCommitted()
+                    }
+                    null
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    error
+                }
+                if (saveFailure != null) {
+                    val message = if (saveFailure is FeedbackNotice) saveFailure.message.orEmpty() else feedbackErrorMessage(saveFailure)
+                    val showInHost = try {
+                        withContext(Dispatchers.Main) {
+                            if (savingNewClientId == createdId) savingNewClientId = null
+                            if (isNotificationNavigationPending()) {
+                                true
+                            } else {
+                                newClientSaveError = message
+                                false
+                            }
+                        }
+                    } catch (_: CancellationException) {
+                        true
+                    }
+                    if (showInHost) throw saveFailure else ""
+                } else {
+                    updateScreenAfterSave {
+                        savingNewClientId = null
+                        pendingNewClientId = UUID.randomUUID().toString()
+                        clientId = createdId
+                        clientSearch = ""
+                        reserveError = null
+                        savingAppointmentId = null
+                        showNewClientDialog = false
+                        newClientName = ""
+                        newClientPhone = ""
+                        newClientPhoneError = false
+                        newClientSaveError = null
+                        duplicateNewClientId = null
+                    }
+                    "Cliente salvo."
+                }
+            }
+        }
+        AlertDialog(
+            onDismissRequest = {
+                if (!host.busy) {
+                    showNewClientDialog = false
+                    newClientPhoneError = false
+                    newClientSaveError = null
+                    duplicateNewClientId = null
+                    savingNewClientId = null
+                    pendingNewClientId = UUID.randomUUID().toString()
+                }
+            },
+            title = { Text("Novo cliente", modifier = Modifier.semantics { heading() }) },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    OutlinedTextField(
+                        value = newClientName,
+                        onValueChange = {
+                            if (host.busy) return@OutlinedTextField
+                            savingNewClientId = null
+                            newClientName = it
+                            newClientSaveError = null
+                        },
+                        enabled = !host.busy,
+                        label = { Text("Nome do cliente") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.Words,
+                            imeAction = ImeAction.Next,
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = newClientPhone,
+                        onValueChange = {
+                            if (host.busy) return@OutlinedTextField
+                            savingNewClientId = null
+                            newClientPhone = it
+                            duplicateNewClientId = null
+                            if (newClientPhoneError && isValidClientPhone(it)) newClientPhoneError = false
+                            newClientSaveError = null
+                        },
+                        enabled = !host.busy,
+                        label = { Text("Telefone") },
+                        placeholder = { Text("(34) 99999-9999") },
+                        singleLine = true,
+                        isError = newClientPhoneError,
+                        supportingText = if (newClientPhoneError) {
+                            {
+                                Text(
+                                    text = clientPhoneErrorText(newClientPhone),
+                                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive },
+                                )
+                            }
+                        } else null,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Phone,
+                            imeAction = ImeAction.Done,
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    newClientSaveError?.takeIf { it.isNotBlank() }?.let { message ->
+                        Text(
+                            text = message,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive },
+                        )
+                    }
+                    if (duplicateNewClient != null) {
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .semantics { liveRegion = LiveRegionMode.Polite },
+                            shape = MaterialTheme.shapes.medium,
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    text = formatDuplicatePhoneWarning(duplicateNewClient.name),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                )
+                                Button(
+                                    enabled = !host.busy,
+                                    onClick = {
+                                        if (host.busy) return@Button
+                                        clientId = duplicateNewClient.id
+                                        clientSearch = ""
+                                        reserveError = null
+                                        savingAppointmentId = null
+                                        showNewClientDialog = false
+                                        newClientName = ""
+                                        newClientPhone = ""
+                                        newClientPhoneError = false
+                                        newClientSaveError = null
+                                        duplicateNewClientId = null
+                                        savingNewClientId = null
+                                        pendingNewClientId = UUID.randomUUID().toString()
+                                    },
+                                    shape = MaterialTheme.shapes.medium,
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                ) {
+                                    Text("Usar esse cliente", style = MaterialTheme.typography.labelLarge)
+                                }
+                                OutlinedButton(
+                                    enabled = !host.busy && data.clientsLoaded && sanitizeClientName(newClientName).isNotEmpty(),
+                                    onClick = { saveNewClient() },
+                                    shape = MaterialTheme.shapes.medium,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    ),
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                ) {
+                                    Text("Salvar mesmo assim", style = MaterialTheme.typography.labelLarge)
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                if (duplicateNewClient == null) {
+                    TextButton(
+                        enabled = !host.busy && data.clientsLoaded && sanitizeClientName(newClientName).isNotEmpty(),
+                        modifier = Modifier.heightIn(min = 48.dp),
+                        onClick = {
+                            if (host.busy || !data.clientsLoaded) return@TextButton
+                            if (sanitizeClientName(newClientName).isEmpty()) return@TextButton
+                            val trimmedPhone = newClientPhone.trim()
+                            newClientSaveError = null
+                            if (!isValidClientPhone(trimmedPhone)) {
+                                newClientPhoneError = true
+                                return@TextButton
+                            }
+                            newClientPhoneError = false
+                            val duplicate = findDuplicateClientByPhone(trimmedPhone, allSortedClients)
+                            if (duplicate != null) {
+                                duplicateNewClientId = duplicate.id
+                            } else {
+                                saveNewClient()
+                            }
+                        },
+                    ) { Text("Salvar cliente") }
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !host.busy,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    onClick = {
+                        if (host.busy) return@TextButton
+                        showNewClientDialog = false
+                        newClientPhoneError = false
+                        newClientSaveError = null
+                        duplicateNewClientId = null
+                        savingNewClientId = null
+                        pendingNewClientId = UUID.randomUUID().toString()
+                    },
+                ) { Text("Cancelar") }
+            },
+        )
+    }
+}
+
+@Composable
+private fun SelectedClientCard(
+    client: ClientEntity,
+    enabled: Boolean,
+    onChangeClient: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val displayName = safeDisplayName(client.name, DEFAULT_CLIENT_NAME)
+    val formattedPhone = formatPhone(client.phone)
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 64.dp)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = clientInitials(displayName),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            AoLadoOuEmbaixo(
+                principal = {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = displayName,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (formattedPhone.isNotEmpty()) {
+                            Text(
+                                text = formattedPhone,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.width(IntrinsicSize.Max),
+                            )
+                        }
+                    }
+                },
+                lateral = {
+                    TextButton(
+                        onClick = { if (enabled) onChangeClient() },
+                        enabled = enabled,
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Text(
+                            text = "Trocar",
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
+                },
+                modifier = Modifier.weight(1f),
+                recuoEmbaixo = (-12).dp,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ClientPickerSection(
+    totalClients: Int,
+    filteredClients: List<ClientEntity>,
+    searchQuery: String,
+    showAll: Boolean,
+    clientsLoaded: Boolean,
+    enabled: Boolean,
+    onSearchChange: (String) -> Unit,
+    onToggleShowAll: () -> Unit,
+    onSelectClient: (ClientEntity) -> Unit,
+    onRequestNewClient: () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (totalClients > 0) {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = onSearchChange,
+                enabled = enabled,
+                placeholder = {
+                    DicaDaBusca(texto = "Buscar por nome ou telefone", curta = "Buscar")
+                },
+                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                trailingIcon = if (searchQuery.isNotEmpty()) {
+                    {
+                        IconButton(
+                            onClick = { if (enabled) onSearchChange("") },
+                            enabled = enabled,
+                        ) {
+                            Icon(Icons.Outlined.Close, contentDescription = "Limpar busca")
+                        }
+                    }
+                } else {
+                    null
+                },
+                singleLine = true,
+                shape = MaterialTheme.shapes.medium,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = MaterialTheme.colorScheme.surface,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                    focusedBorderColor = MaterialTheme.colorScheme.primary,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics { contentDescription = "Buscar cliente por nome ou telefone" },
+            )
+        }
+
+        if (filteredClients.isNotEmpty()) {
+            val visibleClients = if (searchQuery.isNotBlank() || showAll) {
+                filteredClients
+            } else {
+                filteredClients.take(INITIAL_VISIBLE_CLIENTS)
+            }
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    if (visibleClients.size > INITIAL_VISIBLE_CLIENTS) {
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = CLIENT_PICKER_MAX_HEIGHT),
+                        ) {
+                            itemsIndexed(
+                                items = visibleClients,
+                                key = { _, client -> client.id },
+                                contentType = { _, _ -> "client" },
+                            ) { index, client ->
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    ClientPickerRow(
+                                        client = client,
+                                        enabled = enabled,
+                                        onClick = { onSelectClient(client) },
+                                    )
+                                    if (index < visibleClients.lastIndex) {
+                                        HorizontalDivider(
+                                            color = MaterialTheme.colorScheme.outlineVariant,
+                                            modifier = Modifier.padding(start = 64.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        visibleClients.forEachIndexed { index, client ->
+                            key(client.id) {
+                                ClientPickerRow(
+                                    client = client,
+                                    enabled = enabled,
+                                    onClick = { onSelectClient(client) },
+                                )
+                                if (index < visibleClients.lastIndex) {
+                                    HorizontalDivider(
+                                        color = MaterialTheme.colorScheme.outlineVariant,
+                                        modifier = Modifier.padding(start = 64.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (visibleClients.size < filteredClients.size) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        TextButton(
+                            onClick = { if (enabled) onToggleShowAll() },
+                            enabled = enabled,
+                            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp),
+                        ) {
+                            Text(
+                                text = "Ver todos (${filteredClients.size})",
+                            )
+                        }
+                    }
+                }
+            }
+        } else if (totalClients > 0) {
+            EmptySelectionHint("Nenhum cliente encontrado para \"$searchQuery\".")
+        } else if (clientsLoaded) {
+            EmptySelectionHint("Nenhum cliente cadastrado ainda.")
+        }
+
+        OutlinedButton(
+            onClick = onRequestNewClient,
+            enabled = enabled,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp),
+            shape = MaterialTheme.shapes.small,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.PersonAdd,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+                tint = MaterialTheme.colorScheme.primary,
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = "Cadastrar novo cliente",
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.labelLarge,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ClientPickerRow(
+    client: ClientEntity,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val displayName = safeDisplayName(client.name, DEFAULT_CLIENT_NAME)
+    val formattedPhone = remember(client.phone) { formatPhone(client.phone) }
+    val initials = remember(displayName) { clientInitials(displayName) }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .sizeIn(minWidth = 36.dp, minHeight = 36.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .padding(horizontal = 4.dp, vertical = 2.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = initials,
+                style = MaterialTheme.typography.labelLarge.copy(lineHeight = 18.sp),
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = displayName,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (formattedPhone.isNotEmpty()) {
+                Text(
+                    text = formattedPhone,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptySelectionHint(text: String) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.small,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(14.dp),
+        )
+    }
+}

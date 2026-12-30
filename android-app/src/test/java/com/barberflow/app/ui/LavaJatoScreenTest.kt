@@ -1,0 +1,244 @@
+package com.barberflow.app.ui
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.text.AnnotatedString
+import com.barberflow.app.agenda.agendaNowEpochMs
+import com.barberflow.app.conversation.CarSize
+import com.barberflow.app.conversation.bayId
+import com.barberflow.app.data.AppointmentEntity
+import com.barberflow.app.data.ClientEntity
+import com.barberflow.app.data.PatioStore
+import com.barberflow.app.data.SizePrice
+import com.barberflow.app.data.WorkingHoursEntity
+import com.barberflow.app.data.mirrorBays
+import com.barberflow.app.screens.hojeNowEpochMs
+import com.barberflow.app.ui.shell.AppNavigationState
+import com.barberflow.app.ui.shell.Destination
+import com.barberflow.app.ui.shell.MainTab
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+
+/** O dono usando o Lava em Dia: cadastra, abre vagas, marca um carro à mão. Com LAVA_FOTOS=<pasta>, guarda a foto de cada tela. */
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@RunWith(FreshSandboxRunner::class)
+@Config(sdk = [34], qualifiers = "w360dp-h780dp-xhdpi")
+class LavaJatoScreenTest : ShellHarness() {
+    private val zone = ZoneId.of("America/Sao_Paulo")
+    private val day = LocalDate.of(2027, 1, 7)
+    private val realAgenda = agendaNowEpochMs
+    private val realHoje = hojeNowEpochMs
+    private fun at(time: String) = day.atTime(LocalTime.parse(time)).atZone(zone).toInstant().toEpochMilli()
+
+    @After fun restoreClock() {
+        agendaNowEpochMs = realAgenda
+        hojeNowEpochMs = realHoje
+    }
+
+    private fun clockAt(time: String) {
+        agendaNowEpochMs = { at(time) }
+        hojeNowEpochMs = { at(time) }
+    }
+
+    private fun photo(name: String) {
+        val folder = System.getenv("LAVA_FOTOS") ?: return
+        val view = requireNotNull(controller).get().window.decorView
+        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(bitmap))
+        File(folder).mkdirs()
+        File(folder, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    private fun ShellTestActivity.node(wanted: (SemanticsNode) -> Boolean): SemanticsNode {
+        var tries = 0
+        while (true) {
+            roots(this).asReversed().flatMap { it.walk().toList() }.firstOrNull(wanted)?.let { return it }
+            check(tries++ < 200) { "não achei; tem: ${texts(this)}" }
+            Thread.sleep(25)
+            settle()
+        }
+    }
+
+    private fun SemanticsNode.says(label: String) =
+        config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().any { it == label } ||
+            walk().any { child -> child.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == label } }
+
+    private fun ShellTestActivity.type(label: String, value: String) {
+        node { it.config.contains(SemanticsActions.SetText) && it.says(label) }.config[SemanticsActions.SetText].action!!.invoke(AnnotatedString(value))
+        settle()
+    }
+
+    private fun ShellTestActivity.tap(description: String) {
+        node { it.config.contains(SemanticsActions.OnClick) && !it.config.contains(SemanticsProperties.Disabled) && it.says(description) }
+            .config[SemanticsActions.OnClick].action!!.invoke()
+        settle()
+    }
+
+    private fun <T> eventually(expected: T, read: suspend () -> T) {
+        var tries = 0
+        while (runBlocking { read() } != expected && tries++ < 200) { Thread.sleep(25); settle() }
+        assertEquals(expected, runBlocking { read() })
+    }
+
+    private fun shop(bays: Int = 2) = runBlocking {
+        val patio = PatioStore(db)
+        patio.saveWash(null, "Lavagem completa", listOf(
+            SizePrice(CarSize.HATCH, 7000, 60), SizePrice(CarSize.SEDAN, 8000, 70), SizePrice(CarSize.SUV, 9000, 80),
+            SizePrice(CarSize.CAMINHONETE, 10000, 90), SizePrice(CarSize.MOTO, 4000, 40)))
+        patio.saveWash(null, "Lavagem simples", listOf(SizePrice(CarSize.HATCH, 4000, 40), SizePrice(CarSize.SEDAN, 4500, 40)))
+        patio.ensureFirstBay()
+        for (weekday in 1..6) db.dao().saveWorkingHours(WorkingHoursEntity("h$weekday", bayId(1), weekday, 480, 1080))
+        mirrorBays(db.dao(), bayId(1))
+        patio.setBayCount(bays, at("07:00"))
+        db.dao().saveClient(ClientEntity("marcos", "Marcos", "34999990000"))
+        db.dao().saveClient(ClientEntity("ana", "Ana", ""))
+    }
+
+    private fun tab(tab: MainTab) = AppNavigationState(Destination.Tab(tab), tab)
+
+    @Test fun `cadastra um servico com preco por tamanho`() {
+        val app = launch(tab(MainTab.BARBEARIA))
+        app.shows("Serviços e preços", "Nenhum serviço ainda", "Carros ao mesmo tempo", "Dias e horários", "Só por ordem de chegada")
+        app.click("+ Novo serviço")
+        app.type("Nome", "Lavagem completa")
+        app.type("Preço de Hatch", "70")
+        app.click("Salvar")
+        app.shows("Informe quantos minutos leva em Hatch.")
+        app.type("Minutos de Hatch", "60")
+        app.type("Preço de SUV", "90")
+        app.type("Minutos de SUV", "80")
+        photo("servico")
+        app.click("Salvar")
+        app.shows("Lavagem completa", "De R$")
+        val saved = runBlocking { db.dao().activeServices() }
+        assertEquals(setOf("HATCH" to 7000L, "SUV" to 9000L), saved.map { it.carSize to it.priceCents }.toSet())
+    }
+
+    @Test fun `vagas e ordem de chegada mudam com um toque`() {
+        shop(bays = 1)
+        val app = launch(tab(MainTab.BARBEARIA))
+        app.shows("Lavagem completa", "Seg a sáb")
+        app.tap("Aumentar")
+        eventually(2) { db.dao().allProfessionals().count { it.active } }
+        app.shows("O robô marca até 2 carros")
+        photo("lava-jato")
+        app.tap("Diminuir")
+        eventually(1) { db.dao().allProfessionals().count { it.active } }
+        val switch = app.node { it.config.contains(SemanticsProperties.ToggleableState) && it.says("Só por ordem de chegada") }
+        switch.config[SemanticsActions.OnClick].action!!.invoke()
+        eventually(true) { db.dao().conversationPreferences()?.walkInOnly }
+    }
+
+    @Test fun `nome repetido e recusado e sair com mudanca pergunta antes`() {
+        shop()
+        val app = launch(tab(MainTab.BARBEARIA))
+        app.click("Lavagem simples")
+        app.type("Nome", "lavagem COMPLETA")
+        app.click("Salvar")
+        app.shows(com.barberflow.app.barbearia.DUPLICATE_SERVICE_NAME_MESSAGE)
+        app.tap("Voltar")
+        app.shows("Sair sem salvar?")
+        assertEquals(setOf("Lavagem completa", "Lavagem simples"), runBlocking { db.dao().activeServices().map { it.name }.toSet() })
+    }
+
+    @Test fun `diminuir carros com horario cheio avisa e nao muda`() {
+        shop()
+        runBlocking {
+            val hatch = db.dao().activeServices().first { it.carSize == "HATCH" }
+            val start = System.currentTimeMillis() + 86_400_000L
+            db.dao().insertAppointment(AppointmentEntity("a", "marcos", bayId(1), hatch.id, start, start + 3_600_000L, "CONFIRMED", 7000, car = "Gol"))
+            db.dao().insertAppointment(AppointmentEntity("b", "ana", bayId(2), hatch.id, start, start + 3_600_000L, "CONFIRMED", 7000, car = "Onix"))
+        }
+        val app = launch(tab(MainTab.BARBEARIA))
+        app.shows("Lavagem completa", "Carros ao mesmo tempo")
+        app.tap("Diminuir")
+        app.shows("Não mudei: não consegui encaixar o carro marcado em")
+        assertEquals(2, runBlocking { db.dao().activeProfessionals().size })
+    }
+
+    @Test fun `horarios abrem sem ter vaga cadastrada`() {
+        val app = launch(tab(MainTab.BARBEARIA))
+        app.click("Dias e horários")
+        app.shows("Jornada semanal", "Abertura")
+        app.doesNotShow("Vaga 1")
+        photo("horarios")
+    }
+
+    @Test fun `marca um carro a mao e o app escolhe a vaga livre`() {
+        shop()
+        clockAt("07:30")
+        runBlocking { db.dao().insertAppointment(AppointmentEntity("a", "ana", bayId(1), db.dao().activeServices().first { it.carSize == "SUV" }.id, at("09:00"), at("10:20"), "CONFIRMED", 9000, car = "Compass preto")) }
+        val app = launch(AppNavigationState(Destination.NovoAgendamento(date = day.toString()), MainTab.AGENDA))
+        app.shows("Marcos", "Modelo e cor", "Escolha o tamanho do carro")
+        app.doesNotShow("Com quem", "Vaga 1")
+        app.click("Marcos")
+        app.type("Modelo e cor", "HB20 branco")
+        app.node { it.config.contains(SemanticsActions.OnClick) && it.walk().any { c -> c.config.getOrNull(SemanticsProperties.Text).orEmpty().any { t -> t.text.startsWith("Lavagem completa") } } }
+            .config[SemanticsActions.OnClick].action!!.invoke()
+        settle()
+        app.click("09:00")
+        photo("marcar")
+        app.click("Confirmar agendamento")
+        eventually(listOf("HB20 branco" to bayId(2))) {
+            db.dao().futureConfirmedAppointmentsWithPrefix("vaga-", at("07:30")).filter { it.clientId == "marcos" }.map { it.car to it.professionalId }
+        }
+    }
+
+    @Test fun `trocar de cliente nao leva o carro do outro e a cor nao desfaz o tamanho`() {
+        shop()
+        clockAt("07:30")
+        val app = launch(AppNavigationState(Destination.NovoAgendamento(date = day.toString()), MainTab.AGENDA))
+        fun field() = app.node { it.config.contains(SemanticsActions.SetText) && it.says("Modelo e cor") }.config[SemanticsProperties.EditableText].text
+        fun chosen(size: String) = app.node { it.config.contains(SemanticsActions.OnClick) && it.says(size) }.config.getOrNull(SemanticsProperties.Selected)
+        app.click("Marcos")
+        app.type("Modelo e cor", "Onix")
+        assertEquals(true, chosen("Hatch"))
+        app.click("Sedã")
+        app.type("Modelo e cor", "Onix prata")
+        assertEquals(true, chosen("Sedã"))
+        app.click("Trocar")
+        app.click("Ana")
+        repeat(20) { Thread.sleep(25); settle() }
+        assertEquals("", field())
+        assertEquals(false, chosen("Sedã"))
+    }
+
+    @Test fun `hoje mostra o carro na lavagem com o aviso de pronto`() {
+        shop()
+        clockAt("09:30")
+        runBlocking {
+            val hatch = db.dao().activeServices().first { it.carSize == "HATCH" }
+            db.dao().insertAppointment(AppointmentEntity("a", "marcos", bayId(1), hatch.id, at("09:00"), at("10:00"), "CONFIRMED", 7000, car = "HB20 branco"))
+            db.dao().insertAppointment(AppointmentEntity("b", "ana", bayId(2), hatch.id, at("11:00"), at("12:00"), "CONFIRMED", 7000, car = "Gol prata"))
+        }
+        val app = launch(tab(MainTab.HOJE))
+        app.shows("Na lavagem", "HB20 branco", "Avisar que está pronto", "Gol prata")
+        assertTrue(texts(app).none { it.contains("Vaga ") })
+        photo("hoje")
+        app.click("Agenda")
+        app.shows("HB20 branco", "Gol prata", "Livre")
+        assertTrue(texts(app).none { it.contains("Vaga ") })
+        photo("agenda")
+    }
+
+    @Test fun `primeira abertura pergunta pelo arquivo pronto`() {
+        finishOnboarding(false)
+        val app = launch(null)
+        app.shows("Vamos preparar seu lava-jato", "Já tem um arquivo pronto do lava-jato?", "Escolher o arquivo", "Dias e horários")
+        photo("primeira-vez")
+    }
+}

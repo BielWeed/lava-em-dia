@@ -1,0 +1,147 @@
+package com.barberflow.app.conversation
+
+import com.barberflow.app.barbearia.hasSearchTextLetter
+import com.barberflow.app.data.AppDatabase
+import com.barberflow.app.data.ConversationPreferencesEntity
+import com.barberflow.app.data.effectivePriceCents
+import com.barberflow.app.data.businessNameOf
+import com.barberflow.app.data.normalizeBusinessName
+import com.barberflow.app.messaging.stripInvisibleChars
+import com.barberflow.app.messaging.truncateWithEllipsis
+import java.text.Normalizer
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+private val PHONE_DIGIT_RUN = Regex("\\d{4,}")
+private val TEMPLATE_WHITESPACE = Regex("\\s+")
+private val PT_BR_LOCALE: Locale = Locale.forLanguageTag("pt-BR")
+
+/**
+ * Extracts and capitalizes the customer's first name for natural WhatsApp greetings.
+ * Returns null for blank text, phone-like strings, technical IDs or non-name tokens.
+ */
+internal fun extractFirstName(raw: String): String? {
+    if (raw.any { it == '\n' || it == '\r' || it.code < 32 }) return null
+    val cleaned = stripInvisibleChars(
+        normalizeUnicodeSpaces(Normalizer.normalize(raw, Normalizer.Form.NFC)).replace(CURLY_APOSTROPHES, "'"),
+    )
+        .trim()
+        .replace(Regex("\\s+"), " ")
+    if (cleaned.isEmpty()) return null
+    if (cleaned.startsWith("wa:", ignoreCase = true)) return null
+    if (PHONE_DIGIT_RUN.containsMatchIn(cleaned)) return null
+    val first = cleaned.substringBefore(" ").trim { it == '-' || it == '\'' }
+    if (first.codePointCount(0, first.length) !in 2..40) return null
+    if (!hasSearchTextLetter(first) || hasAnyDigitCodePoint(first)) return null
+    if (!allCodePointsAreNameChars(first)) return null
+    val lower = first.lowercase(PT_BR_LOCALE)
+    return lower.replaceFirstChar { ch ->
+        if (ch.isLowerCase()) ch.titlecase(PT_BR_LOCALE) else ch.toString()
+    }
+}
+
+/** Neutraliza `*` e quebras de linha em valores dinâmicos inseridos em templates do WhatsApp. */
+internal fun sanitizeTemplateValue(raw: String): String =
+    raw.replace("*", "").replace(TEMPLATE_WHITESPACE, " ").trim()
+
+/** Neutraliza `*` e quebras de linha em nomes dinâmicos antes de envolver em `*...*` no WhatsApp. */
+internal fun whatsappBold(raw: String, fallback: String = ""): String {
+    val clean = sanitizeTemplateValue(raw).ifEmpty { sanitizeTemplateValue(fallback) }
+    return if (clean.isEmpty()) "" else "*$clean*"
+}
+
+/** Prefixa `*<nome>*\n` na saudação quando o nome da barbearia está preenchido; vazio mantém o texto intacto. */
+internal fun prependBusinessName(greeting: String, businessName: String): String {
+    val normalized = normalizeBusinessName(businessName)
+    if (normalized.isEmpty()) return greeting
+    return if (greeting.isEmpty()) "*$normalized*" else "*$normalized*\n$greeting"
+}
+
+/** Formats inside the same transaction as the reservation and its immutable outbox entry. */
+class ConversationReplyFormatter(private val db: AppDatabase) {
+    suspend fun format(transition: Transition, clientId: String, preferences: ConversationPreferencesEntity): String {
+        val key = transition.messageKey
+        if (key == null || MessageTemplates.definitions.none { it.key == key }) return transition.reply
+        val session = transition.session
+        val target = session.targetAppointmentId?.let { db.dao().appointment(it) }
+        val zone = try { ZoneId.of(db.dao().settingsValue()?.timezone ?: "America/Sao_Paulo") }
+            catch (_: java.time.DateTimeException) { null }
+        val targetTime = if (target != null && zone != null) Instant.ofEpochMilli(target.startsAtEpochMs).atZone(zone) else null
+        val date = session.date?.let {
+            try { dateWithWeekday(LocalDate.parse(it)) }
+            catch (_: java.time.DateTimeException) { null }
+        } ?: targetTime?.let { dateWithWeekday(it.toLocalDate()) }
+        val confirmedClient = db.dao().client(clientId)?.takeIf { it.nameConfirmed }?.name
+        val firstName = confirmedClient?.let(::extractFirstName)
+        val values = buildMap {
+            confirmedClient?.let(::sanitizeTemplateValue)?.takeIf { it.isNotEmpty() }?.let { put("client", it) }
+            firstName?.let(::sanitizeTemplateValue)?.takeIf { it.isNotEmpty() }?.let { put("name", it) }
+            val service = db.dao().service(session.service ?: target?.serviceId.orEmpty())
+            service?.name?.let { name ->
+                put(
+                    "service",
+                    truncateWithEllipsis(
+                        sanitizeTemplateValue(name).ifEmpty { "Serviço" },
+                        PersistentConversationCoordinator.MAX_CATALOG_NAME_DISPLAY_LENGTH,
+                    ),
+                )
+            }
+            val effectivePrice = if (target != null) effectivePriceCents(target, service) else service?.priceCents ?: 0L
+            formatServicePrice(effectivePrice)?.let { put("price", it) }
+            val car = target?.car ?: session.car?.label.orEmpty()
+            sanitizeTemplateValue(car).takeIf { it.isNotEmpty() }?.let { put("car", it) }
+            // Vaga não é assunto do cliente.
+            if (target?.let { isBay(it.professionalId) } == true || isBay(session.professional)) Unit
+            else if (session.professional == "qualquer") put("professional", "qualquer profissional disponível")
+            else db.dao().professional(session.professional ?: target?.professionalId.orEmpty())?.name?.let { name ->
+                put(
+                    "professional",
+                    truncateWithEllipsis(
+                        sanitizeTemplateValue(name).ifEmpty { "Profissional" },
+                        PersistentConversationCoordinator.MAX_CATALOG_NAME_DISPLAY_LENGTH,
+                    ),
+                )
+            }
+            date?.let { put("date", it) }
+            val time = session.time ?: targetTime?.format(DateTimeFormatter.ofPattern("HH:mm"))
+            time?.let { put("time", it) }
+            service?.let { formatServiceDuration(it.durationMinutes, time) }?.let { put("duration", it) }
+        }
+        val defaults = ConversationPreferencesEntity()
+        val styleBody = ConversationStyles.body(
+            key = key,
+            presetId = preferences.stylePresetId,
+            emojis = preferences.styleEmojis,
+            formal = preferences.styleFormal,
+            concise = preferences.styleConcise,
+            withClientName = firstName != null,
+        )
+        val renderedIntro = MessageTemplates.render(key, overrideBody = null, values = values, fallback = null, styleBody = styleBody)
+        val intro = if (key == "greeting") prependBusinessName(renderedIntro, businessNameOf(preferences.frameTitle)) else renderedIntro
+        val instructions = when (key) {
+            "greeting", "expired" -> transition.reply.removePrefix(defaults.greeting).trimStart()
+            "invalid" -> transition.reply.removePrefix(defaults.invalidInput).trimStart()
+            // Só números: o intro de `complete_menus` nunca manda digitar nada; o que sobra é a opção "0️⃣ Menu principal".
+            "complete_menus" -> transition.reply.removePrefix("Esta ação já foi concluída.").trimStart()
+            "complete" -> if (intro.contains("*menu*", ignoreCase = true)) {
+                ""
+            } else {
+                transition.reply.removePrefix("Esta ação já foi concluída.").trimStart()
+            }
+            else -> transition.reply
+        }
+        // Cancellation places the factual summary before the next-step CTA; rescheduling already renders all fields once in rescheduled_details.
+        val summary = if (key == "cancelled" && values.keys.containsAll(setOf("service", "date", "time"))) {
+            val who = values["professional"]?.let { " com ${whatsappBold(it, "Profissional")}" } ?: values["car"]?.let { " (${it})" }.orEmpty()
+            "${whatsappBold(values.getValue("service"), "Serviço")}$who, ${values.getValue("date")} às ${values.getValue("time")}."
+        } else ""
+        return if (key == "cancelled") {
+            joinBlocks(intro, summary, instructions)
+        } else {
+            joinBlocks(intro, instructions, summary)
+        }
+    }
+}

@@ -543,7 +543,7 @@ class PersistentConversationCoordinator(
         val clearYes = isClearYes(text) &&
             (!preservePendingPrompt || answersShownMessage(conversationId, initialMenu?.rebuiltOutboxId, sentAt))
         if (pendingPrompt != null) {
-            if (!isEffectiveInputForCurrentStep(conversationId, current, text, normalizedInput, initialMenu, menusOnly, zone, clearYes)) {
+            if (!isEffectiveInputForCurrentStep(conversationId, current, text, normalizedInput, initialMenu, menusOnly, zone, clearYes, now)) {
                 return@withTransaction ProcessResult(
                     session = current,
                     reply = null,
@@ -857,6 +857,7 @@ class PersistentConversationCoordinator(
         menusOnly: Boolean,
         zone: ZoneId?,
         clearYes: Boolean,
+        now: Long,
     ): Boolean {
         val optionNumber = menuOptionNumber(text)
         if (attendantCommand(input) != null || input in setOf("menu", "reiniciar", "voltar", "agendamentos", "meus agendamentos", "consultar")) {

@@ -93,6 +93,49 @@ class BuscaEntregaDataTest {
         }
     }
 
+    /** Uma linha preenchida em cada tabela da 1.0.1: depois de atualizar, toda coluna antiga continua com o mesmo valor. */
+    @Test fun `atualizar da 1-0-1 guarda cada coluna de cada tabela`() {
+        val name = "lava-18-cheio.db"
+        context.deleteDatabase(name)
+        val entities = JSONObject(File("schemas/com.barberflow.app.data.AppDatabase/18.json").readText())
+            .getJSONObject("database").getJSONArray("entities").let { all -> (0 until all.length()).map(all::getJSONObject) }
+        fun columns(entity: JSONObject) = entity.getJSONArray("fields").let { all -> (0 until all.length()).map { all.getJSONObject(it).getString("columnName") } }
+        fun dump(db: SupportSQLiteDatabase) = entities.associate { entity ->
+            val names = columns(entity)
+            entity.getString("tableName") to db.query("SELECT ${names.joinToString(",") { "`$it`" }} FROM `${entity.getString("tableName")}`").use { cursor ->
+                buildList { while (cursor.moveToNext()) add(names.indices.map { cursor.getString(it) }) }
+            }
+        }
+        var before = emptyMap<String, List<List<String?>>>()
+        val helper = FrameworkSQLiteOpenHelperFactory().create(
+            SupportSQLiteOpenHelper.Configuration.builder(context).name(name).callback(object : SupportSQLiteOpenHelper.Callback(18) {
+                override fun onCreate(db: SupportSQLiteDatabase) {
+                    entities.forEachIndexed { index, entity ->
+                        val table = entity.getString("tableName")
+                        db.execSQL(entity.getString("createSql").replace("\${TABLE_NAME}", table))
+                        entity.optJSONArray("indices")?.let { all ->
+                            for (j in 0 until all.length()) db.execSQL(all.getJSONObject(j).getString("createSql").replace("\${TABLE_NAME}", table))
+                        }
+                        val fields = entity.getJSONArray("fields").let { all -> (0 until all.length()).map(all::getJSONObject) }
+                        val values = fields.mapIndexed { i, field -> if (field.getString("affinity") == "TEXT") "'texto $index-$i ção'" else "${index * 100 + i + 1}" }
+                        db.execSQL("INSERT INTO `$table`(${columns(entity).joinToString(",") { "`$it`" }}) VALUES(${values.joinToString(",")})")
+                    }
+                }
+                override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+            }).build(),
+        )
+        before = dump(helper.writableDatabase)
+        helper.close()
+        val db = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(AppDatabase.MIGRATION_18_19).allowMainThreadQueries().build()
+        try {
+            assertTrue(before.size > 8 && before.values.all { it.size == 1 })
+            assertEquals(before, dump(db.openHelper.readableDatabase))
+        } finally {
+            db.close()
+            context.deleteDatabase(name)
+        }
+    }
+
     @Test fun `rodada cheia so com o dono decidindo`() = runBlocking {
         val db = memory()
         try {

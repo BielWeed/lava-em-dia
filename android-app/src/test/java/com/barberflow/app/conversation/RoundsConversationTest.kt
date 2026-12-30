@@ -18,6 +18,9 @@ import com.barberflow.app.data.WorkingHoursEntity
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -200,6 +203,29 @@ class RoundsConversationTest {
         assertEquals(1, db.dao().confirmedTouching(at(tomorrow, 0), at(tomorrow, 23)).size)
         // O endereço não se perde: escolhido outro dia, volta direto ao resumo.
         has(say("1"), "📋 *Confira", "Rua A, 10")
+    }
+
+    @Test fun `dois sim ao mesmo tempo para a ultima busca marcam um so`() = runBlocking {
+        use(one.copy(pickups = listOf(Round(480, 1))))
+        val clients = listOf("client", "ana", "leo", "bia")
+        clients.forEach { upTo("oi", "1", "hb20 branco", "lavagem completa", "2", "1", "Rua A, 10", client = it) }
+        val results = clients.map { client ->
+            async(Dispatchers.Default) { PersistentConversationCoordinator(db).process("sim-$client", "chat-$client", client, "1", now) }
+        }.awaitAll()
+        assertEquals(1, results.count { it.bookingId != null })
+        assertEquals(1, db.dao().confirmedTouching(at(tomorrow, 0), at(tomorrow, 23)).size)
+        results.filter { it.bookingId == null }.forEach { has(it.reply.orEmpty(), "Esse horário de busca acabou de lotar.") }
+    }
+
+    @Test fun `cancelar e remarcar devolvem o lugar da busca`() = runBlocking {
+        use(one.copy(pickups = listOf(Round(480, 1))))
+        upTo("oi", "1", "hb20 branco", "lavagem completa", "2", "1", "Rua A, 10", "1")
+        hasNot(upTo("oi", "1", "hb20 preto", "lavagem completa", "2", client = "ana"), "Amanhã 17/09")
+        upTo("quero remarcar", "1", "1", "1", "1") // sai da quinta para a sexta
+        has(upTo("menu", "1", "1", "lavagem completa", "2", client = "ana"), "Amanhã 17/09")
+        hasNot(upTo("oi", "1", "hb20 azul", "lavagem completa", "2", client = "leo"), "18/09")
+        upTo("quero cancelar", "1", "2", "1")
+        has(upTo("menu", "1", "1", "lavagem completa", "2", client = "leo"), "18/09")
     }
 
     @Test fun `preco mudou no meio pede nova conferencia`() = runBlocking {

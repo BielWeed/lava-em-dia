@@ -200,6 +200,14 @@ fun roundBlocks(
         .flatMap { (from, until) -> bays.map { TimeBlockEntity("round:$it:$from:$until", it, from, until, "Busca e entrega") } }
 }
 
+/** As viagens em que o dono viu o aviso na tela e marcou assim mesmo; as outras continuam conferidas na gravação. */
+data class SeenWarnings(val pickup: Boolean = false, val delivery: Boolean = false) {
+    companion object {
+        val NONE = SeenWarnings()
+        val ALL = SeenWarnings(pickup = true, delivery = true)
+    }
+}
+
 /** Tudo decidido para um carro: a vaga, a lavagem e as rodadas. */
 data class RoundPlan(
     val bayId: String,
@@ -219,7 +227,7 @@ class RoundPlanner(
     private val nowEpochMs: Long,
     private val bays: List<String>,
     private val workingHours: List<WorkingHoursEntity>,
-    blocks: List<TimeBlockEntity>,
+    private val blocks: List<TimeBlockEntity>,
     appointments: List<AppointmentEntity>,
 ) {
     private val booked = appointments.filter { it.status == STATUS_CONFIRMED }
@@ -294,9 +302,19 @@ class RoundPlanner(
             val end = if (pickup) other.pickupEndsAtEpochMs else other.deliveryEndsAtEpochMs
             at > 0 && at != from && at < until && end > from
         }
+        // Quem trabalha sozinho não faz uma busca no meio de uma entrega. Na mesma hora é uma saída só: leva um carro e traz outro.
+        val busyOnTheOther = settings.stopWashing && booked.any { other ->
+            val at = if (pickup) other.deliveryAtEpochMs else other.pickupAtEpochMs
+            val end = if (pickup) other.deliveryEndsAtEpochMs else other.pickupEndsAtEpochMs
+            at > 0 && at != from && at < until && end > from
+        }
+        // Folga do lava-jato inteiro: ninguém para dirigir.
+        val dayOff = bays.isNotEmpty() && bays.all { bay ->
+            blocks.any { it.professionalId == bay && it.startsAtEpochMs < until && it.endsAtEpochMs > from }
+        }
         val busyWashing = settings.stopWashing &&
             booked.any { isBay(it.professionalId) && it.startsAtEpochMs < until && it.endsAtEpochMs > from }
-        return !busyDriving && !busyWashing
+        return !busyDriving && !busyOnTheOther && !dayOff && !busyWashing
     }
 
     private fun fits(bay: String, date: LocalDate, start: Long, durationMs: Long): Boolean =

@@ -354,7 +354,9 @@ internal fun RemarcarSheet(
     } else {
         RoundSelection(transport)
     }
-    val roundNotice = roundWarning(data.rounds, zone, rounds, otherAppointments)
+    val roundNotice = roundWarning(
+        data.rounds, zone, rounds, otherAppointments, data.professionals.filter { it.active && isBay(it.id) }.map { it.id }, data.timeBlocks,
+    )
     // Sem busca nem entrega não há o que mudar nas rodadas; a taxa combinada na marcação continua a mesma.
     val newRounds = if (bookedTransport != Transport.OWN && washStartEpochMs != null) {
         rounds.booked(washStartEpochMs, appointment.transportFeeCents, appointment.address)
@@ -897,7 +899,7 @@ internal fun RemarcarSheet(
                         offered = listOf(bookedTransport, Transport.OWN),
                         selection = rounds,
                         washChosen = washStartEpochMs != null,
-                        warning = roundNotice,
+                        warning = roundNotice?.text,
                         enabled = !host.busy,
                         onSelectTransport = {
                             keepTransport = it != Transport.OWN
@@ -942,7 +944,7 @@ internal fun RemarcarSheet(
                         if (!roundsReady) return@Button
                         val movedRounds = newRounds
                         // Só passa por cima do limite quem viu o aviso na tela.
-                        val ownerDecided = roundNotice != null
+                        val ownerDecided = roundNotice?.seen ?: SeenWarnings.NONE
                         // A vaga em que o horário novo cabe; a própria vem primeiro na lista.
                         val targetBay = bays.firstOrNull { bay ->
                             slot in rescheduleFreeSlots(appointment.copy(professionalId = bay), date, nowEpochMs, zone, data.workingHours,

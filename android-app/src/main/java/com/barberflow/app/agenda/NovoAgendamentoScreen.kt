@@ -1,5 +1,6 @@
 package com.barberflow.app.agenda
 
+import com.barberflow.app.conversation.isBay
 import com.barberflow.app.conversation.readCar
 import com.barberflow.app.conversation.MAX_CAR_LABEL_LENGTH
 import com.barberflow.app.conversation.CarSize
@@ -382,7 +383,9 @@ internal fun NovoAgendamentoScreen(
     } else {
         RoundSelection(transport)
     }
-    val roundNotice = roundWarning(data.rounds, zone, rounds, otherAppointments)
+    val roundNotice = roundWarning(
+        data.rounds, zone, rounds, otherAppointments, data.professionals.filter { it.active && isBay(it.id) }.map { it.id }, data.timeBlocks,
+    )
     val transportFeeCents = data.rounds.priceCents * transport.trips
     val address = typedAddress ?: lastAddress(data.appointments, clientId)
     val bookedRounds = if (transport == Transport.OWN) {
@@ -589,7 +592,7 @@ internal fun NovoAgendamentoScreen(
                             val apptId = pendingAppointmentId
                             val booked = bookedRounds ?: return@Button
                             // Só passa por cima do limite quem viu o aviso na tela.
-                            val ownerDecided = roundNotice != null
+                            val ownerDecided = roundNotice?.seen ?: SeenWarnings.NONE
                             reserveError = null
                             savingAppointmentFailureSeq = executionState?.failureSeq ?: 0
                             savingAppointmentId = apptId
@@ -1005,7 +1008,7 @@ internal fun NovoAgendamentoScreen(
                     offered = offeredTransport,
                     selection = rounds,
                     washChosen = washStartEpochMs != null && selectedService != null,
-                    warning = roundNotice,
+                    warning = roundNotice?.text,
                     enabled = !host.busy,
                     onSelectTransport = {
                         transportName = it.name

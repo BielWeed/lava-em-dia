@@ -4,6 +4,7 @@ import com.barberflow.app.conversation.CarSize
 import com.barberflow.app.conversation.isBay
 import com.barberflow.app.data.AppointmentEntity
 import com.barberflow.app.data.BookedRounds
+import com.barberflow.app.data.TimeBlockEntity
 import com.barberflow.app.data.ProfessionalEntity
 import com.barberflow.app.data.TimeBlockEntity
 import java.time.Instant
@@ -177,26 +178,43 @@ internal fun roundSelection(
  * O que o BookingStore recusaria vira aviso, e só com o aviso na tela o dono passa por cima. [others] não inclui o agendamento
  * que está sendo mudado.
  */
-internal fun roundWarning(settings: RoundSettings, zone: ZoneId, selection: RoundSelection, others: List<AppointmentEntity>): String? {
+internal fun roundWarning(
+    settings: RoundSettings,
+    zone: ZoneId,
+    selection: RoundSelection,
+    others: List<AppointmentEntity>,
+    bays: List<String> = emptyList(),
+    blocks: List<TimeBlockEntity> = emptyList(),
+): RoundWarning? {
     val chosen = listOfNotNull(selection.pickup?.let { true to it }, selection.delivery?.let { false to it })
     if (chosen.isEmpty()) return null
-    if (!settings.enabled) return "A busca e entrega está desligada."
-    if (selection.tripMinutes != settings.tripMinutes) return "O tempo para ir e voltar mudou desde que este carro foi marcado."
-    val planner = RoundPlanner(settings, zone, 0L, emptyList(), emptyList(), emptyList(), others)
+    if (!settings.enabled) return RoundWarning("A busca e entrega está desligada.", SeenWarnings.ALL)
+    if (selection.tripMinutes != settings.tripMinutes) {
+        return RoundWarning("O tempo para ir e voltar mudou desde que este carro foi marcado.", SeenWarnings.ALL)
+    }
+    val planner = RoundPlanner(settings, zone, 0L, bays, emptyList(), blocks, others)
     val problems = chosen.mapNotNull { (pickup, option) ->
         val date = Instant.ofEpochMilli(option.atEpochMs).atZone(zone).toLocalDate()
         val trip = if (pickup) "busca" else "entrega"
-        when {
-            planner.hasRoom(date, option.minute, pickup) -> null
+        val text = when {
+            planner.hasRoom(date, option.minute, pickup) -> return@mapNotNull null
             date.dayOfWeek.value !in settings.days -> "Nesse dia você não faz busca nem entrega."
             (if (pickup) settings.pickups else settings.deliveries).none { it.minute == option.minute } ->
                 "Esse horário de $trip não está mais cadastrado."
             planner.roomLeft(date, option.minute, pickup) <= 0 -> "Essa $trip já está cheia."
-            else -> "No horário dessa $trip você já tem outra saída ou lavagem."
+            else -> "No horário dessa $trip você já tem outra saída, lavagem ou folga."
         }
+        pickup to text
     }
-    return problems.distinct().joinToString(" ").takeIf { it.isNotEmpty() }
+    if (problems.isEmpty()) return null
+    return RoundWarning(
+        problems.map { it.second }.distinct().joinToString(" "),
+        SeenWarnings(pickup = problems.any { it.first }, delivery = problems.any { !it.first }),
+    )
 }
+
+/** O aviso na tela e as viagens de que ele fala. */
+internal data class RoundWarning(val text: String, val seen: SeenWarnings)
 
 /** As viagens gravadas já são estas? Nulo = nada pedido sobre elas. */
 internal fun AppointmentEntity.hasRounds(rounds: BookedRounds?): Boolean =

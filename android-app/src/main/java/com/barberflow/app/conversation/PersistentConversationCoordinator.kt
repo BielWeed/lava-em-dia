@@ -3189,6 +3189,17 @@ class PersistentConversationCoordinator(
         }
     }
 
+    private suspend fun outOfArea(id: String, now: Long, session: Session): Transition = askRound(
+        id, now, session, OUT_OF_AREA_MENU,
+        sign(CAR_SIGN, decorated()) + "Ainda não ${if (session.transport?.kind?.pickup == true) "buscamos" else "entregamos"} nesse bairro.",
+        listOf(MenuChoice(CHOICE_OWN, "*Eu levo e eu retiro*", "round"), MenuChoice(CHOICE_HUMAN, "*Falar com o lava-jato*", "round")),
+        hasBack = false,
+    )
+
+    /** O segundo "1" de quem respondeu duas vezes a "É no mesmo endereço?" não é o número da casa. */
+    private suspend fun repeatsSameAddress(clientId: String, address: String, text: String): Boolean =
+        menuOptionNumber(text) in 1..2 && address == cleanAddress(db.dao().lastAppointmentWithAddress(clientId)?.address.orEmpty())
+
     /** Número e bairro são perguntados no máximo uma vez cada. */
     private suspend fun acceptAddress(
         id: String,
@@ -3237,6 +3248,7 @@ class PersistentConversationCoordinator(
         suspend fun next(session: Session, notice: String = "") = nextRoundStep(id, clientId, now, session, engine, menusOnly, zone, notice)
         suspend fun again(): Transition = when {
             choice == null || kind == TRANSPORT_MENU -> transportMenu(id, now, current)
+            kind == OUT_OF_AREA_MENU -> outOfArea(id, now, current)
             kind in ADDRESS_MENUS -> addressMenu(id, now, current, requireNotNull(kind))
             else -> next(current)
         }
@@ -3287,7 +3299,7 @@ class PersistentConversationCoordinator(
                 val before = choice?.address.orEmpty()
                 when {
                     // A pergunta ainda não saiu: o cliente está só terminando de escrever.
-                    menuUndelivered -> if (hasLetterOrDigit(text)) address(joinAddress(before, text)) else again()
+                    menuUndelivered -> if (hasLetterOrDigit(text) && !repeatsSameAddress(clientId, before, text)) address(joinAddress(before, text)) else again()
                     saysWithoutNumber(text) -> address(joinAddress(before, "sem número"), askNumber = false)
                     startsLikeStreet(text) && hasHouseNumber(text) -> address(cleanAddress(text), askNumber = false)
                     hasLetterOrDigit(text) -> address(joinAddress(before, text), askNumber = false)
@@ -3301,12 +3313,7 @@ class PersistentConversationCoordinator(
                     menuUndelivered -> if (hasSearchTextLetter(text)) address(joinAddress(before, text), askNumber = false) else again()
                     picked?.id == "yes" || input == "sim" -> address(before, askNumber = false, askDistrict = false)
                     named != null -> address(joinAddress(before, named), askNumber = false, askDistrict = false)
-                    picked?.id == "no" || isPlainNo(text) -> askRound(
-                        id, now, current, NO_ROUNDS_MENU,
-                        sign(CAR_SIGN, decorated()) + "Ainda não ${if (choice?.kind?.pickup == true) "buscamos" else "entregamos"} nesse bairro.",
-                        listOf(MenuChoice(CHOICE_OWN, "*Eu levo e eu retiro*", "round"), MenuChoice(CHOICE_HUMAN, "*Falar com o lava-jato*", "round")),
-                        hasBack = false,
-                    )
+                    picked?.id == "no" || isPlainNo(text) -> outOfArea(id, now, current)
                     else -> notUnderstood()
                 }
             }
@@ -3588,6 +3595,7 @@ class PersistentConversationCoordinator(
         private const val PICKUP_MENU = "PICKUP"
         private const val DELIVERY_MENU = "DELIVERY"
         private const val NO_ROUNDS_MENU = "NO_ROUNDS"
+        private const val OUT_OF_AREA_MENU = "OUT_OF_AREA"
         private const val ADDRESS_MENU = "ADDRESS"
         private const val ADDRESS_NUMBER_MENU = "ADDRESS_NUMBER"
         private const val ADDRESS_DISTRICT_MENU = "ADDRESS_DISTRICT"

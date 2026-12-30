@@ -1,5 +1,7 @@
 package com.barberflow.app.conversation
 
+import com.barberflow.app.data.TimeBlockEntity
+import com.barberflow.app.agenda.SeenWarnings
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -192,6 +194,20 @@ class RoundsConversationTest {
         has(say("Rua A, 10"), "sexta, 18/09/2026", "R$ 70 (busca e entrega grátis)")
     }
 
+    @Test fun `bairro recusado e resposta solta repetem a recusa`() = runBlocking {
+        use(one.copy(districts = listOf("Centro")))
+        upTo("oi", "1", "hb20 branco", "lavagem completa", "2", "1")
+        say("Rua Longe, 9, Distrito")
+        say("2")
+        has(say("mas é perto"), "Ainda não buscamos nesse bairro.", "1️⃣ *Eu levo e eu retiro*")
+        hasNot(say("1"), "mesmo endereço", "Rua Longe")
+    }
+
+    @Test fun `folga no horario da entrega nao vende a entrega`() = runBlocking {
+        db.dao().saveTimeBlock(TimeBlockEntity("f", "vaga-1", at(LocalDate.of(2026, 9, 17), 17), at(LocalDate.of(2026, 9, 17), 18), "Folga"))
+        hasNot(upTo("oi", "1", "hb20 branco", "lavagem completa", "2"), "17/09")
+    }
+
     @Test fun `mudar de assunto na pergunta do endereco nao vira endereco`() = runBlocking {
         upTo("oi", "1", "hb20 branco", "lavagem completa", "2", "1")
         has(say("quanto fica?"), "Qual é o endereço?")
@@ -260,7 +276,7 @@ class RoundsConversationTest {
         val service = db.dao().activeServices().first { it.name == "Lavagem completa" && it.carSize == "HATCH" }
         val clash = AppointmentEntity("x", "leo", "vaga-1", service.id, at(tomorrow, 8), at(tomorrow, 9, 10), "CONFIRMED", 7000)
         assertFalse(BookingStore(db).reserve(clash))
-        assertFalse("nem com o dono insistindo", BookingStore(db).reserve(clash, ownerDecided = true))
+        assertFalse("nem com o dono insistindo", BookingStore(db).reserve(clash, ownerDecided = SeenWarnings.ALL))
     }
 
     @Test fun `corrigir voltar e pergunta sobre a busca`() = runBlocking {

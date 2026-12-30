@@ -127,7 +127,7 @@ class RoundsUiTest {
         val chosen = selection(others = full)
         assertEquals(0, chosen.pickup?.placesLeft)
         assertEquals("13:00 às 14:00 · cheio", chosen.pickup?.label)
-        assertTrue(roundWarning(settings, zone, chosen, full)!!.contains("cheia"))
+        assertTrue(roundWarning(settings, zone, chosen, full)!!.text.contains("cheia"))
         assertNull(roundWarning(settings, zone, selection(), emptyList()))
     }
 
@@ -168,10 +168,10 @@ class RoundsUiTest {
         val chosen = selection(transport = Transport.PICKUP, start = "10:00", end = "11:00", current = current, config = without)
         assertEquals(at("08:00"), chosen.pickup?.atEpochMs)
         assertEquals("08:00 às 09:00 · como está", chosen.pickup?.label)
-        assertTrue(roundWarning(without, zone, chosen, emptyList())!!.contains("cadastrado"))
+        assertTrue(roundWarning(without, zone, chosen, emptyList())!!.text.contains("cadastrado"))
         val off = settings.copy(enabled = false)
         val disabled = selection(transport = Transport.PICKUP, start = "10:00", end = "11:00", current = current, config = off)
-        assertTrue(roundWarning(off, zone, disabled, emptyList())!!.contains("desligada"))
+        assertTrue(roundWarning(off, zone, disabled, emptyList())!!.text.contains("desligada"))
     }
 
     @Test fun `ultimo endereco do cliente`() {

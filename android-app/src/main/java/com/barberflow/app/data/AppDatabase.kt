@@ -1,5 +1,7 @@
 package com.barberflow.app.data
 
+import com.barberflow.app.conversation.isBay
+import com.barberflow.app.agenda.SeenWarnings
 import com.barberflow.app.agenda.RoundPlanner
 import com.barberflow.app.agenda.RoundSettings
 import com.barberflow.app.agenda.Transport
@@ -921,8 +923,8 @@ data class BookedRounds(
 )
 
 class BookingStore(private val db: AppDatabase, private val now: () -> Long = System::currentTimeMillis) {
-    /** [ownerDecided]: o dono viu o aviso de rodada cheia e marcou assim mesmo. */
-    suspend fun reserve(value: AppointmentEntity, ownerDecided: Boolean = false): Boolean = db.withTransaction {
+    /** [ownerDecided]: em quais viagens o dono viu o aviso e marcou assim mesmo. */
+    suspend fun reserve(value: AppointmentEntity, ownerDecided: SeenWarnings = SeenWarnings.NONE): Boolean = db.withTransaction {
         if (value.startsAtEpochMs >= value.endsAtEpochMs || value.status != "CONFIRMED" || value.priceCents < 0L) return@withTransaction false
         if (!roundsAreSane(value)) return@withTransaction false
         val existing = db.dao().appointment(value.id)
@@ -931,7 +933,7 @@ class BookingStore(private val db: AppDatabase, private val now: () -> Long = Sy
             return@withTransaction existing == expected
         }
         if (!eligible(value)) return@withTransaction false
-        if (!ownerDecided && !roundsHaveRoom(value)) return@withTransaction false
+        if (!roundsHaveRoom(value, ownerDecided)) return@withTransaction false
         if (db.dao().overlapCount(value.professionalId, value.startsAtEpochMs, value.endsAtEpochMs) > 0) false
         else {
             val servicePrice = db.dao().service(value.serviceId)?.priceCents ?: 0L
@@ -965,7 +967,7 @@ class BookingStore(private val db: AppDatabase, private val now: () -> Long = Sy
         professionalId: String? = null,
         /** As rodadas do horário novo; nulo = ficam as que estão, se ainda servirem. */
         rounds: BookedRounds? = null,
-        ownerDecided: Boolean = false,
+        ownerDecided: SeenWarnings = SeenWarnings.NONE,
     ): Boolean = db.withTransaction {
         if (operationId.isBlank()) return@withTransaction false
         val operation = BookingOperationEntity(operationId, id, start, end)
@@ -995,7 +997,7 @@ class BookingStore(private val db: AppDatabase, private val now: () -> Long = Sy
         if (current.startsAtEpochMs == start && current.endsAtEpochMs == end && next.copy(professionalId = current.professionalId) == current) {
             return@withTransaction false
         }
-        if (!roundsAreSane(next) || (!ownerDecided && !roundsHaveRoom(next))) return@withTransaction false
+        if (!roundsAreSane(next) || !roundsHaveRoom(next, ownerDecided)) return@withTransaction false
         if (!eligible(next, current.endsAtEpochMs - current.startsAtEpochMs) || db.dao().conflicting(next.professionalId, start, end, id) > 0) return@withTransaction false
         db.dao().updateAppointment(next)
         db.dao().recordOperation(operation)
@@ -1036,8 +1038,8 @@ class BookingStore(private val db: AppDatabase, private val now: () -> Long = Sy
     }
 
     /** Ainda há lugar nas rodadas pedidas? Lido na mesma transação da gravação. */
-    private suspend fun roundsHaveRoom(value: AppointmentEntity): Boolean {
-        if (value.transport == Transport.OWN) return true
+    private suspend fun roundsHaveRoom(value: AppointmentEntity, seen: SeenWarnings): Boolean {
+        if (value.transport == Transport.OWN || seen == SeenWarnings.ALL) return true
         val dao = db.dao()
         val zone = try { ZoneId.of(dao.settingsValue()?.timezone ?: "America/Sao_Paulo") } catch (_: java.time.DateTimeException) { return false }
         val settings = RoundSettings.decode(dao.conversationPreferences()?.transport)
@@ -1046,12 +1048,13 @@ class BookingStore(private val db: AppDatabase, private val now: () -> Long = Sy
         val dayStart = date.atStartOfDay(zone).toInstant().toEpochMilli()
         val dayEnd = date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
         val others = dao.confirmedTouching(dayStart, dayEnd).filter { it.id != value.id }
-        val planner = RoundPlanner(settings, zone, 0L, listOf(value.professionalId), emptyList(), emptyList(), others)
+        val bays = dao.activeProfessionals().map { it.id }.filter(::isBay)
+        val planner = RoundPlanner(settings, zone, 0L, bays, emptyList(), dao.timeBlocksOverlapping(dayStart, dayEnd), others)
         fun free(at: Long, pickup: Boolean): Boolean {
             val minute = minuteOf(at, zone)
             return at == 0L || (epochAt(date, minute, zone) == at && planner.hasRoom(date, minute, pickup))
         }
-        return free(value.pickupAtEpochMs, pickup = true) && free(value.deliveryAtEpochMs, pickup = false)
+        return (seen.pickup || free(value.pickupAtEpochMs, pickup = true)) && (seen.delivery || free(value.deliveryAtEpochMs, pickup = false))
     }
 
     private suspend fun eligible(value: AppointmentEntity, bookedDurationMs: Long? = null): Boolean {

@@ -1,5 +1,6 @@
 package com.barberflow.app.data
 
+import com.barberflow.app.agenda.SeenWarnings
 import android.content.Context
 import androidx.room.Room
 import androidx.sqlite.db.SupportSQLiteDatabase
@@ -145,7 +146,8 @@ class BuscaEntregaDataTest {
             val second = trip("b", "d", bay = "vaga-2")
             assertFalse(BookingStore(db).reserve(second))
             assertEquals(null, db.dao().appointment("b"))
-            assertTrue(BookingStore(db).reserve(second, ownerDecided = true))
+            assertFalse("viu só o aviso da entrega", BookingStore(db).reserve(second, ownerDecided = SeenWarnings(delivery = true)))
+            assertTrue(BookingStore(db).reserve(second, ownerDecided = SeenWarnings.ALL))
         } finally {
             db.close()
         }
@@ -164,7 +166,7 @@ class BuscaEntregaDataTest {
                 good.copy(deliveryAtEpochMs = at(9, 30)),
                 good.copy(transportFeeCents = -1),
                 good.copy(pickupAtEpochMs = 0, deliveryAtEpochMs = 0),
-            ).forEach { assertFalse("$it", store.reserve(it, ownerDecided = true)) }
+            ).forEach { assertFalse("$it", store.reserve(it, ownerDecided = SeenWarnings.ALL)) }
             assertTrue(store.reserve(good))
         } finally {
             db.close()

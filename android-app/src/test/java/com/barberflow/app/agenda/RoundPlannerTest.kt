@@ -1,6 +1,7 @@
 package com.barberflow.app.agenda
 
 import com.barberflow.app.data.AppointmentEntity
+import com.barberflow.app.data.TimeBlockEntity
 import com.barberflow.app.data.WorkingHoursEntity
 import java.time.LocalDate
 import java.time.ZoneId
@@ -32,7 +33,8 @@ class RoundPlannerTest {
         bays: List<String> = listOf("vaga-1"),
         now: Long = at(0),
         hours: List<WorkingHoursEntity> = hours(bays),
-    ) = RoundPlanner(settings, zone, now, bays, hours, emptyList(), booked)
+        blocks: List<TimeBlockEntity> = emptyList(),
+    ) = RoundPlanner(settings, zone, now, bays, hours, blocks, booked)
 
     private fun booking(id: String, bay: String, start: Long, pickup: Long = 0, delivery: Long = 0, trip: Int = 60) = AppointmentEntity(
         id, "c$id", bay, "s", start, start + wash, "CONFIRMED", 7000,
@@ -49,6 +51,21 @@ class RoundPlannerTest {
         }
         assertEquals(listOf(at(9), at(9), at(10, 10)), starts)
         assertEquals(emptyList<Int>(), planner(booked = booked, bays = bays).pickups(day, wash, delivery = false))
+    }
+
+    @Test fun `busca no meio de uma entrega so com mais gente`() {
+        val crossed = settings.copy(pickups = listOf(Round(720, 1), Round(750, 1)))
+        val out = listOf(booking("a", "vaga-9", at(8), delivery = at(12)))
+        assertTrue(planner(crossed, out).hasRoom(day, 750, pickup = true))
+        assertFalse(planner(crossed.copy(stopWashing = true), out).hasRoom(day, 750, pickup = true))
+        assertTrue("na mesma saída leva um e traz outro", planner(crossed.copy(stopWashing = true), out).hasRoom(day, 720, pickup = true))
+    }
+
+    @Test fun `folga do lava-jato inteiro fecha a rodada`() {
+        fun off(bay: String) = TimeBlockEntity("f$bay", bay, at(17), at(18), "Folga")
+        val bays = listOf("vaga-1", "vaga-2")
+        assertEquals(listOf(720), planner(bays = bays, blocks = bays.map(::off)).deliveries(day, at(12)))
+        assertEquals(listOf(720, 1020), planner(bays = bays, blocks = listOf(off("vaga-1"))).deliveries(day, at(12)))
     }
 
     @Test fun `a busca fecha uma hora antes`() {

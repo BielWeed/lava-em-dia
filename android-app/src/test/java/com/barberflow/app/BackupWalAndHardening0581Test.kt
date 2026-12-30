@@ -119,7 +119,7 @@ class BackupWalAndHardening0581Test {
         assertTrue(summary.byteCount > 0L)
         val parsed = JSONObject(out.toString("UTF-8"))
         assertEquals("Lava em Dia", parsed.getString("application"))
-        assertEquals(18, parsed.getInt("databaseVersion"))
+        assertEquals(19, parsed.getInt("databaseVersion"))
         assertEquals("Carlos", parsed.getJSONObject("tables").getJSONArray("clients").getJSONObject(0).getString("name"))
     }
 

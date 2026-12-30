@@ -1,0 +1,79 @@
+package com.barberflow.app.conversation
+
+import com.barberflow.app.agenda.Round
+import com.barberflow.app.agenda.RoundSettings
+import com.barberflow.app.agenda.Transport
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28])
+class RoundTalkTest {
+    private val both = RoundSettings(enabled = true, pickups = listOf(Round(480, 3)), deliveries = listOf(Round(1020, 3)), priceCents = 1500)
+    private val pickupOnly = both.copy(deliveries = emptyList())
+    private val deliveryOnly = both.copy(pickups = emptyList())
+
+    @Test fun `frase clara decide e frase duvidosa pergunta de novo`() {
+        mapOf(
+            "leva e traz" to Transport.BOTH, "busca e entrega por favor" to Transport.BOTH, "vcs buscam e entregam" to Transport.BOTH,
+            "vocês buscam" to Transport.PICKUP, "podem vir buscar" to Transport.PICKUP, "vcs entregam" to Transport.DELIVERY,
+            "eu levo" to Transport.OWN, "Eu levo o carro aí" to Transport.OWN, "não precisa" to Transport.OWN, "vou levar" to Transport.OWN,
+        ).forEach { (text, expected) -> assertEquals(text, expected, readTransport(text, both)) }
+        listOf("buscar", "vou buscar", "levar", "pode pegar", "sim", "não", "vocês buscam?", "1", "ok", "amanhã").forEach { assertNull(it, readTransport(it, both)) }
+    }
+
+    @Test fun `com uma viagem so vale sim e nao`() {
+        assertEquals(Transport.PICKUP, readTransport("sim", pickupOnly))
+        assertEquals(Transport.OWN, readTransport("não", pickupOnly))
+        assertEquals(Transport.PICKUP, readTransport("sim, podem buscar", pickupOnly))
+        assertEquals(Transport.PICKUP, readTransport("leva e traz", pickupOnly))
+        assertNull(readTransport("vocês entregam", pickupOnly))
+        assertEquals(Transport.DELIVERY, readTransport("sim", deliveryOnly))
+        assertEquals(Transport.OWN, readTransport("eu retiro", deliveryOnly))
+    }
+
+    @Test fun `pergunta sobre busca no menu`() {
+        listOf("Vocês buscam?", "vcs buscam o carro", "tem leva e traz?", "fazem busca e entrega", "vocês entregam em casa?").forEach { assertTrue(it, asksAboutRounds(it)) }
+        listOf("quero lavar meu carro", "bom dia", "hb20", "1", "eu vou buscar que horas").forEach { assertFalse(it, asksAboutRounds(it)) }
+        assertEquals(
+            "🚗 Sim! Buscamos entre 08:00 e 09:00 e entregamos entre 17:00 e 18:00, por R$ 15 cada viagem.",
+            roundsAnswer("vocês buscam?", both, true),
+        )
+        assertEquals("🚗 Sim! Buscamos entre 08:00 e 09:00, por R$ 15.", roundsAnswer("vocês buscam?", pickupOnly, true))
+        assertEquals("Não entregamos, mas buscamos entre 08:00 e 09:00.", roundsAnswer("vocês entregam?", pickupOnly.copy(priceCents = 0), false))
+    }
+
+    @Test fun `endereco em pedacos com numero e bairro`() {
+        assertEquals("Rua das Flores, 123, Centro", cleanAddress("*Rua das Flores*\n123\nCentro "))
+        assertEquals("Rua das Flores, 123", joinAddress("Rua das Flores", "123"))
+        assertTrue(hasHouseNumber("Rua A, 1"))
+        assertTrue(hasHouseNumber("Rua das Flores s/n"))
+        assertFalse(hasHouseNumber("Rua das Flores, Centro"))
+        assertFalse(hasStreet("123"))
+        listOf("sem número", "S/N", "não tem").forEach { assertTrue(it, saysWithoutNumber(it)) }
+        assertTrue(isMapLocation("📍 Localização"))
+        assertTrue(isMapLocation("https://maps.app.goo.gl/abc123"))
+        assertFalse(isMapLocation("Rua do Mapa, 10"))
+        assertEquals("Jardim América", servedDistrict("rua b, 20, jardim america", listOf("Centro", "Jardim América")))
+        assertNull(servedDistrict("Rua Centrolândia, 5", listOf("Centro")))
+        assertTrue(cleanAddress("Rua " + "a".repeat(400)).length <= MAX_ADDRESS_LENGTH)
+    }
+
+    @Test fun `escolha vai e volta e o preco acompanha as viagens`() {
+        val choice = RoundChoice(Transport.BOTH, 480, 1020, "Rua A, 1", true, 3000, 60)
+        assertEquals(choice, RoundChoice.decode(choice.encode()))
+        assertNull(RoundChoice.decode(""))
+        assertNull(RoundChoice.decode("{\"kind\":\"X\"}"))
+        assertEquals(1500L, choice.reducedTo(Transport.DELIVERY).feeCents)
+        assertEquals(0L, choice.reducedTo(Transport.OWN).feeCents)
+        assertEquals("R$ 100 (lavagem R$ 70 + busca e entrega R$ 30)", roundPrice(7000, 3000, Transport.BOTH))
+        assertEquals("R$ 70", roundPrice(7000, 0, Transport.BOTH))
+        assertNull(roundPrice(0, 0, Transport.PICKUP))
+    }
+}

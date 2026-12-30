@@ -1,0 +1,233 @@
+package com.barberflow.app.conversation
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.barberflow.app.agenda.Round
+import com.barberflow.app.agenda.RoundSettings
+import com.barberflow.app.agenda.epochAt
+import com.barberflow.app.data.AppDatabase
+import com.barberflow.app.data.AppointmentEntity
+import com.barberflow.app.data.BookingStore
+import com.barberflow.app.data.BotSettingsEntity
+import com.barberflow.app.data.ClientEntity
+import com.barberflow.app.data.LocalConversationSettings
+import com.barberflow.app.data.PatioStore
+import com.barberflow.app.data.SizePrice
+import com.barberflow.app.data.WorkingHoursEntity
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** Busca e entrega de ponta a ponta, com o banco de verdade: o que o cliente escreve e o que o robô responde. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28])
+class RoundsConversationTest {
+    private lateinit var db: AppDatabase
+    private val zone = ZoneId.of("America/Sao_Paulo")
+    private val now = Instant.parse("2026-09-16T11:00:00Z").toEpochMilli() // quarta, 08:00 em São Paulo
+    private val tomorrow = LocalDate.of(2026, 9, 17)
+    private var event = 0
+    private val transcript = StringBuilder()
+    private fun at(day: LocalDate, hour: Int, minute: Int = 0) = epochAt(day, hour * 60 + minute, zone)!!
+
+    private val one = RoundSettings(
+        enabled = true, pickups = listOf(Round(480, 3)), deliveries = listOf(Round(1020, 3)), stopWashing = true, priceCents = 1500, days = (1..6).toSet(),
+    )
+
+    private suspend fun send(text: String, client: String = "client", at: Long = now): ProcessResult {
+        val result = PersistentConversationCoordinator(db).process("e-${event++}", "chat-$client", client, text, at)
+        transcript.append("CLIENTE: $text\nROBO: ${result.reply}\n\n")
+        return result
+    }
+    private suspend fun say(text: String, client: String = "client", at: Long = now): String =
+        requireNotNull(send(text, client, at).reply) { "sem resposta a: $text\n$transcript" }
+    private suspend fun upTo(vararg texts: String, client: String = "client"): String = texts.map { say(it, client) }.last()
+    private fun has(reply: String, vararg parts: String) = parts.forEach { assertTrue("faltou \"$it\" em:\n$reply\n----\n$transcript", it in reply) }
+    private fun hasNot(reply: String, vararg parts: String) = parts.forEach { assertFalse("sobrou \"$it\" em:\n$reply", it in reply) }
+    private suspend fun use(settings: RoundSettings) = LocalConversationSettings(db).saveRounds(settings)
+
+    @Before fun setup() = runBlocking {
+        db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Context>(), AppDatabase::class.java).build()
+        db.dao().saveSettings(BotSettingsEntity(paused = false))
+        listOf("client" to "Marcos", "ana" to "Ana", "leo" to "Leo", "bia" to "Bia").forEach { (id, name) -> db.dao().saveClient(ClientEntity(id, name, "")) }
+        val patio = PatioStore(db)
+        patio.setBayCount(1, now)
+        for (day in 1..6) db.dao().saveWorkingHours(WorkingHoursEntity("h$day", "vaga-1", day, 480, 1080))
+        patio.saveWash(null, "Lavagem completa", listOf(SizePrice(CarSize.HATCH, 7000, 70), SizePrice(CarSize.MOTO, 2500, 30)))
+        patio.saveWash(null, "Higienizacao", listOf(SizePrice(CarSize.HATCH, 30000, 600)))
+        use(one)
+    }
+
+    @After fun cleanup() = db.close()
+
+    @Test fun `um horario so - do oi ate confirmado, remarcar e chamar o dono em cima da hora`() = runBlocking {
+        val question = upTo("oi", "1", "hb20 branco", "lavagem completa")
+        has(question, "🚗 *Como o carro vem e volta?*", "1️⃣ *Eu levo e eu retiro*", "2️⃣ *Vocês buscam e entregam* — R$ 30", "3️⃣ *Vocês buscam*, eu retiro — R$ 15", "4️⃣ Eu levo, *vocês entregam* — R$ 15", "0️⃣ Menu principal")
+        val days = say("2")
+        has(days, "*Buscamos entre 08:00 e 09:00 e entregamos entre 17:00 e 18:00. Qual dia pode ser?*", "Hoje não temos mais busca.", "1️⃣ Amanhã 17/09", "*Eu levo o carro*")
+        hasNot(days, "Hoje 16/09")
+        has(say("1"), "🏠 *Qual é o endereço?*", "Escreva rua, número e bairro.")
+        val review = say("Rua das Flores, 123, Centro")
+        has(
+            review, "📋 *Confira", "🚗 *Carro:* HB20 branco (hatch)", "🚿 *Serviço:* Lavagem completa", "📅 *Dia:* quinta, 17/09/2026",
+            "⏰ *Busca:* entre 08:00 e 09:00", "⏰ *Entrega:* entre 17:00 e 18:00", "🏠 *Endereço:* Rua das Flores, 123, Centro",
+            "💰 *Valor:* R$ 100 (lavagem R$ 70 + busca e entrega R$ 30)", "1️⃣ *Confirmar*", "2️⃣ *Corrigir*",
+        )
+        hasNot(review, "*Hora:*", "Duração", "Pronto:")
+        val booked = send("1")
+        has(booked.reply!!, "✅ *Horário confirmado*, *Marcos*!", "⏰ *Busca:* entre 08:00 e 09:00", "🔑 Alguém precisa estar no local para entregar e receber a chave.")
+        hasNot(booked.reply!!, "Te esperamos", "Duração", "{{", "Vaga")
+        val saved = requireNotNull(db.dao().appointment(booked.bookingId!!))
+        assertEquals(at(tomorrow, 8), saved.pickupAtEpochMs)
+        assertEquals(at(tomorrow, 9), saved.startsAtEpochMs)
+        assertEquals(at(tomorrow, 17), saved.deliveryAtEpochMs)
+        assertEquals(listOf(7000L, 3000L), listOf(saved.priceCents, saved.transportFeeCents))
+        assertEquals("Rua das Flores, 123, Centro", saved.address)
+
+        has(say("quero remarcar"), "Lavagem completa, HB20 branco", "busca às 08:00")
+        has(say("1"), "*Reagendar*")
+        has(say("1"), "Qual dia pode ser?", "Amanhã 17/09", "sex")
+        val again = say("2")
+        has(again, "*Novo horário:*", "sexta, 18/09/2026", "⏰ *Busca:* entre 08:00 e 09:00", "R$ 100 (lavagem R$ 70 + busca e entrega R$ 30)")
+        has(say("1"), "🔄 *Agendamento reagendado*, *Marcos*!", "sexta, 18/09/2026")
+        val moved = requireNotNull(db.dao().appointment(saved.id))
+        assertEquals(at(tomorrow.plusDays(1), 8), moved.pickupAtEpochMs)
+        assertEquals(at(tomorrow.plusDays(1), 17), moved.deliveryAtEpochMs)
+        assertEquals(3000L, moved.transportFeeCents)
+
+        val late = at(tomorrow.plusDays(1), 7, 30)
+        say("agendamentos", at = late)
+        say("1", at = late)
+        val close = send("2", at = late)
+        assertEquals(Step.HUMAN, close.session.step)
+        assertEquals("CONFIRMED", db.dao().appointment(saved.id)!!.status)
+        println(transcript)
+    }
+
+    @Test fun `desligado a conversa e a de sempre`() = runBlocking {
+        use(one.copy(enabled = false))
+        val days = upTo("oi", "1", "hb20 branco", "lavagem completa")
+        has(days, "Hoje 16/09")
+        hasNot(days, "vem e volta")
+        hasNot(upTo("menu", "vocês buscam?"), "Sim! Buscamos")
+    }
+
+    @Test fun `eu levo segue o caminho de sempre e moto nao tem busca`() = runBlocking {
+        has(upTo("oi", "1", "hb20 branco", "lavagem completa", "1"), "Hoje 16/09")
+        val review = upTo("2", "1")
+        has(review, "*Hora:*")
+        hasNot(review, "Busca", "Endereço")
+        val booked = send("sim")
+        assertEquals(0L, db.dao().appointment(booked.bookingId!!)!!.transportFeeCents)
+        has(upTo("oi", "1", "moto", "lavagem completa", client = "ana"), "Hoje 16/09")
+    }
+
+    @Test fun `so busca diz quando fica pronto e o endereco vem em pedacos`() = runBlocking {
+        use(one.copy(deliveries = emptyList(), districts = listOf("Centro", "Jardim América")))
+        has(upTo("oi", "1", "hb20 branco", "lavagem completa"), "*Quer que a gente busque o carro?*", "Buscamos em: Centro, Jardim América.", "1️⃣ Não, eu levo", "2️⃣ Sim, podem buscar — R$ 15")
+        has(say("sim"), "Buscamos entre 08:00 e 09:00. Qual dia pode ser?")
+        say("1")
+        has(say("📍 Localização"), "Não consigo abrir a localização por aqui")
+        has(say("Rua das Flores"), "*Qual é o número?*", "sem número")
+        has(say("1"), "*Fica em um destes bairros?*", "Centro, Jardim América.", "1️⃣ Sim", "2️⃣ Não")
+        has(say("jardim america"), "⏰ *Pronto:* por volta das 10:10. Avisamos você.", "Rua das Flores, 1, Jardim América", "R$ 85 (lavagem R$ 70 + busca R$ 15)")
+        has(say("sim"), "entregar a chave.")
+        has(upTo("oi", "1", "1", "lavagem completa", "2", "1"), "*É no mesmo endereço?*", "Rua das Flores, 1, Jardim América")
+        has(say("1"), "*Endereço:* Rua das Flores, 1, Jardim América")
+    }
+
+    @Test fun `fora do bairro oferece levar`() = runBlocking {
+        use(one.copy(districts = listOf("Centro")))
+        upTo("oi", "1", "hb20 branco", "lavagem completa", "2", "1")
+        say("Rua Longe, 9, Distrito")
+        has(say("2"), "Ainda não buscamos nesse bairro.", "1️⃣ *Eu levo e eu retiro*", "2️⃣ *Falar com o lava-jato*")
+        has(say("1"), "Hoje 16/09")
+    }
+
+    @Test fun `so entrega mostra a hora de trazer e nao vende horario sem entrega`() = runBlocking {
+        use(one.copy(pickups = emptyList(), deliveries = listOf(Round(660, 1), Round(1020, 1))))
+        has(upTo("oi", "1", "hb20 branco", "lavagem completa"), "*Quer que a gente entregue o carro pronto?*")
+        say("2")
+        val times = say("2")
+        has(times, "08:00")
+        hasNot(times, "16:")
+        has(say("1"), "*Quando podemos entregar?*", "1️⃣ 11:00 às 12:00", "2️⃣ 17:00 às 18:00")
+        say("2")
+        val review = say("Rua A, 10")
+        has(review, "⏰ *Trazer o carro:* às 08:00", "⏰ *Entrega:* entre 17:00 e 18:00", "entrega R$ 15")
+        val saved = db.dao().appointment(send("1").bookingId!!)!!
+        assertEquals(listOf(0L, at(tomorrow, 17)), listOf(saved.pickupAtEpochMs, saved.deliveryAtEpochMs))
+    }
+
+    @Test fun `varios horarios perguntam depois do dia`() = runBlocking {
+        use(one.copy(pickups = listOf(Round(480, 1), Round(780, 1)), deliveries = listOf(Round(720, 2), Round(1020, 2))))
+        has(upTo("oi", "1", "hb20 branco", "lavagem completa", "2"), "*Qual dia podemos buscar?*")
+        has(say("2"), "⏰ *Quando podemos buscar?*", "1️⃣ 08:00 às 09:00", "2️⃣ 13:00 às 14:00")
+        has(say("1"), "⏰ *Quando podemos entregar?*", "1️⃣ 12:00 às 13:00", "2️⃣ 17:00 às 18:00")
+        has(say("1"), "endereço")
+        has(say("Rua A, 10"), "*Busca:* entre 08:00 e 09:00", "*Entrega:* entre 12:00 e 13:00")
+    }
+
+    @Test fun `servico longo e semana cheia tem saida`() = runBlocking {
+        val long = upTo("oi", "1", "hb20 branco", "higienizacao", "2")
+        has(long, "Não temos mais busca", "*Eu levo o carro*")
+        use(one.copy(stopWashing = false, deliveries = listOf(Round(600, 3))))
+        has(
+            upTo("oi", "1", "hb20 branco", "lavagem completa", "2", client = "ana"),
+            "Esse serviço leva 1h10 e termina depois do nosso último horário de entrega.", "1️⃣ *Vocês buscam*, eu retiro", "2️⃣ *Eu levo e eu retiro*",
+        )
+        has(say("1", "ana"), "Qual dia pode ser?")
+    }
+
+    @Test fun `lotou antes do sim nao marca e oferece outro dia`() = runBlocking {
+        use(one.copy(pickups = listOf(Round(480, 1))))
+        upTo("oi", "1", "hb20 branco", "lavagem completa", "2", "1", "Rua A, 10")
+        upTo("oi", "1", "hb20 preto", "lavagem completa", "2", "1", "Rua B, 20", client = "ana")
+        send("1", "ana")
+        val lost = send("1")
+        has(lost.reply!!, "Esse horário de busca acabou de lotar.", "*Eu levo o carro*")
+        assertEquals(1, db.dao().confirmedTouching(at(tomorrow, 0), at(tomorrow, 23)).size)
+        // O endereço não se perde: escolhido outro dia, volta direto ao resumo.
+        has(say("1"), "📋 *Confira", "Rua A, 10")
+    }
+
+    @Test fun `preco mudou no meio pede nova conferencia`() = runBlocking {
+        upTo("oi", "1", "hb20 branco", "lavagem completa", "2", "1", "Rua A, 10")
+        use(one.copy(priceCents = 2000))
+        has(say("1"), "mudou agora há pouco", "busca e entrega R$ 40")
+        assertEquals(4000L, db.dao().appointment(send("1").bookingId!!)!!.transportFeeCents)
+    }
+
+    @Test fun `quem trabalha sozinho nao marca lavagem em cima da busca`() = runBlocking {
+        val first = send(listOf("oi", "1", "hb20 branco", "lavagem completa", "2", "1", "Rua A, 10").onEach { send(it) }.let { "1" })
+        assertTrue(first.bookingId != null)
+        val times = upTo("oi", "1", "hb20 preto", "lavagem completa", "1", "2", client = "ana")
+        hasNot(times, "08:00", "17:00")
+        val service = db.dao().activeServices().first { it.name == "Lavagem completa" && it.carSize == "HATCH" }
+        val clash = AppointmentEntity("x", "leo", "vaga-1", service.id, at(tomorrow, 8), at(tomorrow, 9, 10), "CONFIRMED", 7000)
+        assertFalse(BookingStore(db).reserve(clash))
+        assertFalse("nem com o dono insistindo", BookingStore(db).reserve(clash, ownerDecided = true))
+    }
+
+    @Test fun `corrigir voltar e pergunta sobre a busca`() = runBlocking {
+        has(upTo("oi", "vocês buscam?"), "🚗 Sim! Buscamos entre 08:00 e 09:00 e entregamos entre 17:00 e 18:00", "1️⃣ *Marcar lavagem*")
+        has(upTo("1", "hb20 branco", "lavagem completa", "vocês buscam e entregam"), "Qual dia pode ser?")
+        has(say("voltar"), "Como o carro vem e volta?")
+        has(say("buscar"), "não", "Como o carro vem e volta?".takeLast(6))
+        upTo("2", "1", "Rua A, 10")
+        has(say("2"), "Como o carro vem e volta?")
+        has(upTo("3", "1"), "*É no mesmo endereço?*", "Rua A, 10")
+        has(say("Rua Nova, 55"), "Rua Nova, 55", "*Pronto:*", "R$ 85")
+    }
+}

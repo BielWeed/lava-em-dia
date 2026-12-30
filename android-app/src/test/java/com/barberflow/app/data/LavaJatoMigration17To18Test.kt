@@ -48,9 +48,9 @@ class LavaJatoMigration17To18Test {
         )
         helper.writableDatabase
         helper.close()
-        val db = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(AppDatabase.MIGRATION_17_18).build()
+        val db = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(AppDatabase.MIGRATION_17_18, AppDatabase.MIGRATION_18_19).build()
         try {
-            assertEquals(18, db.openHelper.readableDatabase.version)
+            assertEquals(19, db.openHelper.readableDatabase.version)
             assertEquals(ServiceEntity("s", "Lavagem", 40, 4000), db.dao().service("s"))
             assertEquals(AppointmentEntity("a", "c", "p", "s", 1000, 2000, "CONFIRMED", 4000), db.dao().appointment("a"))
             val preferences = db.dao().conversationPreferences()!!

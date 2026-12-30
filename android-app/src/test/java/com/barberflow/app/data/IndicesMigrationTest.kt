@@ -234,11 +234,11 @@ class IndicesMigrationTest {
         }
 
         val db = Room.databaseBuilder(context, AppDatabase::class.java, name)
-            .addMigrations(AppDatabase.MIGRATION_14_15, AppDatabase.MIGRATION_15_16, AppDatabase.MIGRATION_16_17, AppDatabase.MIGRATION_17_18)
+            .addMigrations(AppDatabase.MIGRATION_14_15, AppDatabase.MIGRATION_15_16, AppDatabase.MIGRATION_16_17, AppDatabase.MIGRATION_17_18, AppDatabase.MIGRATION_18_19)
             .build()
         try {
             val sqlite = db.openHelper.readableDatabase
-            assertEquals(18, sqlite.version)
+            assertEquals(19, sqlite.version)
 
             assertIndicesPresent(sqlite, existingIndices + newIndices + v16NewIndices)
 
@@ -327,15 +327,15 @@ class IndicesMigrationTest {
         createV14Database(context, name) { }
 
         val db = Room.databaseBuilder(context, AppDatabase::class.java, name)
-            .addMigrations(AppDatabase.MIGRATION_14_15, AppDatabase.MIGRATION_15_16, AppDatabase.MIGRATION_16_17, AppDatabase.MIGRATION_17_18)
+            .addMigrations(AppDatabase.MIGRATION_14_15, AppDatabase.MIGRATION_15_16, AppDatabase.MIGRATION_16_17, AppDatabase.MIGRATION_17_18, AppDatabase.MIGRATION_18_19)
             .build()
         try {
             val writable = db.openHelper.writableDatabase
-            assertEquals(18, writable.version)
+            assertEquals(19, writable.version)
             AppDatabase.MIGRATION_14_15.migrate(writable)
             AppDatabase.MIGRATION_15_16.migrate(writable)
             AppDatabase.MIGRATION_16_17.migrate(writable)
-            assertEquals(18, writable.version)
+            assertEquals(19, writable.version)
             assertIndicesPresent(writable, existingIndices + newIndices + v16NewIndices)
             for (table in listOf("appointments", "outbox", "messaging_bindings", "conversation_sessions", "time_blocks", "clients")) {
                 writable.query("SELECT COUNT(*) FROM $table").use { cursor ->
@@ -414,11 +414,11 @@ class IndicesMigrationTest {
         }
 
         val db = Room.databaseBuilder(context, AppDatabase::class.java, name)
-            .addMigrations(AppDatabase.MIGRATION_15_16, AppDatabase.MIGRATION_16_17, AppDatabase.MIGRATION_17_18)
+            .addMigrations(AppDatabase.MIGRATION_15_16, AppDatabase.MIGRATION_16_17, AppDatabase.MIGRATION_17_18, AppDatabase.MIGRATION_18_19)
             .build()
         try {
             val sqlite = db.openHelper.writableDatabase
-            assertEquals(18, sqlite.version)
+            assertEquals(19, sqlite.version)
 
             assertIndicesPresent(sqlite, existingIndices + newIndices + v16NewIndices)
             assertIndicesPresent(
@@ -515,14 +515,14 @@ class IndicesMigrationTest {
         createV15Database(context, name) { }
 
         val db = Room.databaseBuilder(context, AppDatabase::class.java, name)
-            .addMigrations(AppDatabase.MIGRATION_15_16, AppDatabase.MIGRATION_16_17, AppDatabase.MIGRATION_17_18)
+            .addMigrations(AppDatabase.MIGRATION_15_16, AppDatabase.MIGRATION_16_17, AppDatabase.MIGRATION_17_18, AppDatabase.MIGRATION_18_19)
             .build()
         try {
             val writable = db.openHelper.writableDatabase
-            assertEquals(18, writable.version)
+            assertEquals(19, writable.version)
             AppDatabase.MIGRATION_15_16.migrate(writable)
             AppDatabase.MIGRATION_16_17.migrate(writable)
-            assertEquals(18, writable.version)
+            assertEquals(19, writable.version)
             assertIndicesPresent(writable, existingIndices + newIndices + v16NewIndices)
             for (table in listOf("appointments", "clients")) {
                 writable.query("SELECT COUNT(*) FROM $table").use { cursor ->

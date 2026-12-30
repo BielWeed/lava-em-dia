@@ -1,11 +1,14 @@
 package com.barberflow.app.conversation
 
-enum class Step { START, ASK_NAME, SERVICE, PROFESSIONAL, DATE, TIME, REVIEW, CONFIRMING, COMPLETE, HUMAN }
+/** TRANSPORT: busca e entrega (como o carro vem, que dia, que rodada e onde); só existe quando o dono liga. */
+enum class Step { START, ASK_NAME, SERVICE, PROFESSIONAL, TRANSPORT, DATE, TIME, REVIEW, CONFIRMING, COMPLETE, HUMAN }
 enum class ConversationMode { BOOK, CANCEL, RESCHEDULE }
 data class Session(val step: Step = Step.START, val service: String? = null, val professional: String? = null, val date: String? = null, val time: String? = null, val paused: Boolean = false,
     val mode: ConversationMode = ConversationMode.BOOK, val targetAppointmentId: String? = null,
     /** Lava-jato: o carro escolhido nesta conversa. */
-    val car: Car? = null)
+    val car: Car? = null,
+    /** Busca e entrega escolhidas; nulo = não foi perguntado. */
+    val transport: RoundChoice? = null)
 data class Transition(
     val session: Session,
     val reply: String,
@@ -15,6 +18,8 @@ data class Transition(
     val unrecognizedInput: Boolean = false,
     val menuRendered: Boolean = false,
     val menuRebuilt: Boolean = false,
+    /** O que o cliente lê ao passar para o atendente, quando há um motivo a dizer. */
+    val humanNotice: String? = null,
 )
 sealed interface Command {
     data class ConfirmBooking(val service: String, val professional: String, val date: String, val time: String): Command
@@ -43,6 +48,7 @@ class ConversationEngine(private val greeting: String = "Olá!", private val inv
             Step.START, Step.ASK_NAME -> menu(current.copy(step=Step.SERVICE))
             Step.SERVICE -> selected(current.copy(step=Step.PROFESSIONAL, service=raw.trim()), "Escolha o profissional (ou digite qualquer):")
             Step.PROFESSIONAL -> Transition(current.copy(step=Step.DATE, professional=raw.trim()), "Informe a data (DD/MM ou DD/MM/AAAA):", messageKey = "choose_date")
+            Step.TRANSPORT -> invalid(current)
             Step.DATE -> if (validDate(input)) selected(current.copy(step=Step.TIME, date=input), "Informe o horário (HH:mm):") else invalid(current)
             Step.TIME -> if (Regex("([01]\\d|2[0-3]):[0-5]\\d").matches(input)) selected(current.copy(step=Step.REVIEW, time=input), "Revise os dados e digite confirmar.") else invalid(current)
             Step.REVIEW -> if (input == "confirmar") {

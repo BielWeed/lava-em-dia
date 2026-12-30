@@ -251,11 +251,11 @@ class IndexMigration16To17Test {
         }
 
         val db = Room.databaseBuilder(context, AppDatabase::class.java, name)
-            .addMigrations(AppDatabase.MIGRATION_16_17, AppDatabase.MIGRATION_17_18)
+            .addMigrations(AppDatabase.MIGRATION_16_17, AppDatabase.MIGRATION_17_18, AppDatabase.MIGRATION_18_19)
             .build()
         try {
             val writable = db.openHelper.writableDatabase
-            assertEquals(18, writable.version)
+            assertEquals(19, writable.version)
             assertAllExpectedIndices(writable)
             val addedBy18 = mapOf(
                 "services" to listOf("carSize"),
@@ -288,14 +288,14 @@ class IndexMigration16To17Test {
         createV16Database(context, name) { }
 
         val db = Room.databaseBuilder(context, AppDatabase::class.java, name)
-            .addMigrations(AppDatabase.MIGRATION_16_17, AppDatabase.MIGRATION_17_18)
+            .addMigrations(AppDatabase.MIGRATION_16_17, AppDatabase.MIGRATION_17_18, AppDatabase.MIGRATION_18_19)
             .build()
         try {
             val writable = db.openHelper.writableDatabase
-            assertEquals(18, writable.version)
+            assertEquals(19, writable.version)
             AppDatabase.MIGRATION_16_17.migrate(writable)
             AppDatabase.MIGRATION_16_17.migrate(writable)
-            assertEquals(18, writable.version)
+            assertEquals(19, writable.version)
             assertAllExpectedIndices(writable)
         } finally {
             db.close()

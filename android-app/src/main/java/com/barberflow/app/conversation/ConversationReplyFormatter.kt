@@ -69,7 +69,7 @@ class ConversationReplyFormatter(private val db: AppDatabase) {
         val target = session.targetAppointmentId?.let { db.dao().appointment(it) }
         val zone = try { ZoneId.of(db.dao().settingsValue()?.timezone ?: "America/Sao_Paulo") }
             catch (_: java.time.DateTimeException) { null }
-        val targetTime = if (target != null && zone != null) Instant.ofEpochMilli(target.startsAtEpochMs).atZone(zone) else null
+        val targetTime = if (target != null && zone != null) Instant.ofEpochMilli(target.pickupAtEpochMs.takeIf { it > 0 } ?: target.startsAtEpochMs).atZone(zone) else null
         val date = session.date?.let {
             try { dateWithWeekday(LocalDate.parse(it)) }
             catch (_: java.time.DateTimeException) { null }

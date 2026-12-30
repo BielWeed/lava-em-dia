@@ -21,6 +21,8 @@ import kotlinx.coroutines.sync.withLock
 import java.util.Locale
 import java.util.UUID
 import kotlin.coroutines.coroutineContext
+import com.barberflow.app.conversation.Step
+import com.barberflow.app.conversation.isMapLocation
 
 class OperationalMessageProcessor(
     private val db: AppDatabase,
@@ -83,7 +85,7 @@ class OperationalMessageProcessor(
         return processorMutex.withLock<SendResult?> outerLock@{
             val initialStep = DataMaintenanceLock.withProcessingIfIdle<DispatchStep> {
                 val capturedEpoch = DataMaintenanceLock.currentMaintenanceEpoch
-                runPhaseA(capturedEpoch, batch, receivedAt, carriedOwnEvents)
+                runPhaseA(capturedEpoch, readableLocation(batch), receivedAt, carriedOwnEvents)
             } ?: return@outerLock null
 
             var step: DispatchStep = initialStep
@@ -131,6 +133,13 @@ class OperationalMessageProcessor(
             }
             step.result
         }
+    }
+
+    /** Pediu o endereço e o cliente mandou a localização: o robô não abre, mas precisa dizer isso. Fora daí, 📍 continua sem resposta. */
+    private suspend fun readableLocation(batch: OperationalBatch): OperationalBatch {
+        fun isLocation(event: OperationalEvent) = !event.own && event.media && isMapLocation(event.body)
+        if (batch.events.none(::isLocation) || db.dao().conversation(batch.identityHash)?.step != Step.TRANSPORT.name) return batch
+        return batch.copy(events = batch.events.map { if (isLocation(it)) it.copy(media = false, mediaFromBodyOnly = false) else it })
     }
 
     private suspend fun <T : Any> withProcessingSameEpoch(

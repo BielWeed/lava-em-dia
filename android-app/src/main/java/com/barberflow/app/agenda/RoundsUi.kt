@@ -6,7 +6,6 @@ import com.barberflow.app.data.AppointmentEntity
 import com.barberflow.app.data.BookedRounds
 import com.barberflow.app.data.TimeBlockEntity
 import com.barberflow.app.data.ProfessionalEntity
-import com.barberflow.app.data.TimeBlockEntity
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime

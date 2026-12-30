@@ -324,7 +324,7 @@ class LavaJatoScreenTest : ShellHarness() {
         runBlocking { db.dao().insertAppointment(bookedWithRounds()) }
         val app = launch(tab(MainTab.HOJE))
         app.tap("Rua das Flores, 123, Centro")
-        app.tap("Remarcar")
+        app.tap("Remarcar horário")
         app.tap("09:00")
         fun disabled() = app.node { it.config.contains(SemanticsActions.OnClick) && it.says("Confirmar novo horário") }.config.contains(SemanticsProperties.Disabled)
         assertTrue("nada mudou ainda", disabled())

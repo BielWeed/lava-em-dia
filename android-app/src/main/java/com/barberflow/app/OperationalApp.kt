@@ -32,6 +32,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.barberflow.app.data.*
+import com.barberflow.app.agenda.RoundSettings
 import com.barberflow.app.agenda.NovoAgendamentoScreen
 import com.barberflow.app.agenda.RemarcarSheet
 import com.barberflow.app.instalacao.BateriaScreen
@@ -313,6 +314,8 @@ internal class OperationalDataFlows(
     val settings: () -> Flow<BotSettingsEntity?>,
     /** Conversas do robô (para o cartão "Esperando o barbeiro" da tela Clientes). */
     val conversations: () -> Flow<List<ConversationSessionEntity>> = { flowOf(emptyList()) },
+    /** Busca e entrega e a chave Pix, para as telas do dono. */
+    val conversationPreferences: () -> Flow<ConversationPreferencesEntity?> = { flowOf(null) },
 ) {
     companion object {
         fun from(db: AppDatabase): OperationalDataFlows = OperationalDataFlows(
@@ -325,6 +328,7 @@ internal class OperationalDataFlows(
             messagingBindings = { db.dao().messagingBindings() },
             settings = { db.dao().settings() },
             conversations = { db.dao().humanConversationsFlow() },
+            conversationPreferences = { db.dao().conversationPreferencesFlow() },
         )
     }
 }
@@ -424,6 +428,12 @@ internal fun OperationalApp(
     }.collectAsState(initial = LoadedBotSettings(loaded = false, settings = null))
     val botSettings: BotSettingsEntity? = botSettingsState.settings
     val storeZoneLoaded = botSettingsState.loaded
+    val preferencesState: LoadedPreferences by remember(dataFlows, dbRetry) {
+        safeDatabaseFlow(
+            create = { dataFlows.conversationPreferences().distinctUntilChanged().map { LoadedPreferences(loaded = true, preferences = it) } },
+            onFailure = onDbFailure,
+        )
+    }.collectAsState(initial = LoadedPreferences(loaded = false, preferences = null))
     var onboardingPrefsRef by remember(context) { mutableStateOf<SharedPreferences?>(null) }
     var onboardingLoaded by rememberSaveable { mutableStateOf(initialState != null) }
     var onboardingCompleted by rememberSaveable { mutableStateOf(false) }
@@ -979,6 +989,10 @@ internal fun OperationalApp(
         conversationsLoaded = conversationsOrNull != null,
         conversationsFailed = conversationsFailed,
         conversationsRetrying = isRetryingConversations(),
+        rounds = remember(preferencesState.preferences?.transport) { RoundSettings.decode(preferencesState.preferences?.transport) },
+        roundsLoaded = preferencesState.loaded,
+        roundsConfigured = !preferencesState.preferences?.transport.isNullOrBlank(),
+        pixKey = preferencesState.preferences?.takeIf { it.paymentMode == "PIX" }?.pixKey.orEmpty(),
     )
     val host = ScreenHost(
         busy = busy, execute = execute, navigate = navigate, onOpenAppointment = { appointmentActionsId = it },
@@ -1200,6 +1214,11 @@ internal val LocalPendingNotificationNavigation = compositionLocalOf { false }
 private data class LoadedBotSettings(
     val loaded: Boolean,
     val settings: BotSettingsEntity?,
+)
+
+private data class LoadedPreferences(
+    val loaded: Boolean,
+    val preferences: ConversationPreferencesEntity?,
 )
 
 internal fun isBackBlocked(busy: Boolean, destination: Destination): Boolean =

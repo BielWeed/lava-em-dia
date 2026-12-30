@@ -70,6 +70,7 @@ import com.barberflow.app.agenda.CarReadyButton
 import com.barberflow.app.agenda.carsInWash
 import com.barberflow.app.agenda.joinDetails
 import com.barberflow.app.agenda.safeDisplayName
+import com.barberflow.app.agenda.transportSummaryLine
 import com.barberflow.app.data.AppDatabase
 import com.barberflow.app.activation.TRIAL_EXPIRED_MESSAGE
 import com.barberflow.app.activation.paidBannerText
@@ -91,6 +92,7 @@ import com.barberflow.app.today.DayProgress
 import com.barberflow.app.today.UpcomingAppointmentCardModel
 import com.barberflow.app.today.buildTodayPresentation
 import com.barberflow.app.today.formatConversationAttention
+import com.barberflow.app.today.roundsToday
 import com.barberflow.app.ui.AoLadoOuEmbaixo
 import com.barberflow.app.ui.ajustarEstiloParaNaoPartirPalavra
 import com.barberflow.app.ui.shell.Destination
@@ -173,6 +175,9 @@ internal fun HojeScreen(db: AppDatabase, data: AppData, host: ScreenHost) {
         )
     }
 
+    val roundGroups = remember(data.appointments, data.clients, data.services, data.zone, data.pixKey, nowEpochMs) {
+        roundsToday(data.appointments, data.clients, data.services, nowEpochMs, data.zone, data.pixKey)
+    }
     val enableAlerts = rememberEnableAlerts()
     val openAtivacao = { if (!host.busy) host.navigate(Destination.InstalacaoItem(InstallItem.ATIVACAO)) }
     // As conversas moraram na Instalação; agora ficam em Clientes. O cartão "Conversas esperando você" abre o filtro "Com você" (o
@@ -285,6 +290,8 @@ internal fun HojeScreen(db: AppDatabase, data: AppData, host: ScreenHost) {
                 }
             }
 
+            roundsSection(roundGroups, db, host) { hojeNowEpochMs() }
+
             val washing = carsInWash(data.appointments, nowEpochMs)
             if (washing.isNotEmpty()) {
                 item(key = "washing-header") {
@@ -298,10 +305,16 @@ internal fun HojeScreen(db: AppDatabase, data: AppData, host: ScreenHost) {
                     val client = data.clients.find { it.id == booking.clientId }
                     CarInWashCard(
                         title = safeDisplayName(client?.name, "Cliente"),
-                        details = joinDetails(data.services.find { it.id == booking.serviceId }?.name.orEmpty(), booking.car),
+                        details = listOf(
+                            joinDetails(data.services.find { it.id == booking.serviceId }?.name.orEmpty(), booking.car),
+                            transportSummaryLine(booking, data.zone),
+                        ).filter { it.isNotEmpty() }.joinToString("\n"),
                         onOpen = { host.onOpenAppointment(booking.id) },
                     ) {
-                        CarReadyButton(client?.name.orEmpty(), client?.phone.orEmpty(), booking.car, host)
+                        // Quem tem entrega não vem buscar: o aviso dele é o "Estou levando".
+                        if (booking.deliveryAtEpochMs == 0L) {
+                            CarReadyButton(client?.name.orEmpty(), client?.phone.orEmpty(), booking.car, host)
+                        }
                     }
                 }
             }
@@ -1349,6 +1362,7 @@ private fun UpcomingAppointmentCard(item: UpcomingAppointmentCardModel, onClick:
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    UpcomingTransportLine(item.transportLine)
                     if (item.isNext && item.countdownLabel != null) {
                         Spacer(Modifier.height(6.dp))
                         UpcomingCountdownBadge(label = item.countdownLabel)
@@ -1407,6 +1421,7 @@ private fun UpcomingAppointmentCard(item: UpcomingAppointmentCardModel, onClick:
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        UpcomingTransportLine(item.transportLine)
                         if (stackTrailing) {
                             if (item.isNext && item.countdownLabel != null) {
                                 Spacer(Modifier.height(6.dp))
@@ -1445,6 +1460,16 @@ private fun UpcomingAppointmentCard(item: UpcomingAppointmentCardModel, onClick:
             }
         }
     }
+}
+
+@Composable
+private fun UpcomingTransportLine(line: String) {
+    if (line.isEmpty()) return
+    Text(
+        text = line,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 @Composable

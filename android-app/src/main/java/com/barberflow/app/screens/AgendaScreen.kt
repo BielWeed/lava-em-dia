@@ -79,6 +79,9 @@ import com.barberflow.app.agenda.AGENDA_LOCALE
 import com.barberflow.app.agenda.AGENDA_WEEK_PAGE_COUNT
 import com.barberflow.app.agenda.AgendaDatePickerDialog
 import com.barberflow.app.agenda.AgendaAppointmentItem
+import com.barberflow.app.agenda.AgendaRoundRow
+import com.barberflow.app.agenda.agendaRoundLines
+import com.barberflow.app.agenda.blocksWithRounds
 import com.barberflow.app.agenda.AgendaDayChip
 import com.barberflow.app.agenda.mergeFreeSlots
 import com.barberflow.app.agenda.onlyBays
@@ -229,6 +232,14 @@ internal fun AgendaScreen(db: AppDatabase, data: AppData, host: ScreenHost) {
 
     val permitirEncaixe by rememberPermitirEncaixe()
     val freeSlotsReady = data.appointmentsLoaded && data.timeBlocksLoaded
+    // Quem está na rua buscando não lava: o horário livre desconta as saídas marcadas, como uma folga que não aparece.
+    val blocks = remember(data.timeBlocks, data.rounds, data.appointments, data.professionals) {
+        blocksWithRounds(data.timeBlocks, data.rounds, data.appointments, data.professionals)
+    }
+    val roundRows = remember(periodAppointments, data.appointments, zone) {
+        val shown = periodAppointments.filterNot { it.isCancelled }.map { it.id }.toSet()
+        agendaRoundLines(data.appointments.filter { it.id in shown }, zone).map { AgendaTimelineRow.Round(it) }
+    }
     val dayTimeline = remember(
         periodAppointments,
         viewMode,
@@ -239,7 +250,7 @@ internal fun AgendaScreen(db: AppDatabase, data: AppData, host: ScreenHost) {
         nowEpochMs,
         zone,
         data.workingHours,
-        data.timeBlocks,
+        blocks,
         data.appointments,
         permitirEncaixe,
         freeSlotsReady,
@@ -253,7 +264,7 @@ internal fun AgendaScreen(db: AppDatabase, data: AppData, host: ScreenHost) {
                 nowEpochMs = nowEpochMs,
                 zone = zone,
                 workingHours = data.workingHours,
-                blocks = data.timeBlocks,
+                blocks = blocks,
                 allAppointments = data.appointments,
                 permitirEncaixe = permitirEncaixe,
             )
@@ -271,6 +282,8 @@ internal fun AgendaScreen(db: AppDatabase, data: AppData, host: ScreenHost) {
             emptyList()
         }
     }
+
+    val dayRows = remember(dayTimeline, roundRows) { withRoundRows(dayTimeline, roundRows) }
 
     val weekGroups = remember(periodAppointments, viewMode) {
         if (viewMode == AgendaViewMode.WEEK) {
@@ -486,7 +499,7 @@ internal fun AgendaScreen(db: AppDatabase, data: AppData, host: ScreenHost) {
             }
 
             if (viewMode == AgendaViewMode.DAY) {
-                if (dayTimeline.isEmpty()) {
+                if (dayRows.isEmpty()) {
                     if (data.appointmentsLoaded) {
                         item(key = "empty-day", contentType = "empty") {
                             EmptyAgendaCard("Nenhum agendamento neste dia.")
@@ -494,21 +507,24 @@ internal fun AgendaScreen(db: AppDatabase, data: AppData, host: ScreenHost) {
                     }
                 } else {
                     items(
-                        items = dayTimeline,
+                        items = dayRows,
                         key = { row ->
                             when (row) {
                                 is AgendaTimelineRow.Booked -> "booked-${row.item.id}"
                                 is AgendaTimelineRow.FreeSlot -> "free-${row.date}-${row.time}-${row.professionalId}"
+                                is AgendaTimelineRow.Round -> "round-${row.line.pickup}-${row.line.atEpochMs}-${row.line.tripMinutes}"
                             }
                         },
                         contentType = { row ->
                             when (row) {
                                 is AgendaTimelineRow.Booked -> "booked"
                                 is AgendaTimelineRow.FreeSlot -> "free-slot"
+                                is AgendaTimelineRow.Round -> "round"
                             }
                         },
                     ) { row ->
                         when (row) {
+                            is AgendaTimelineRow.Round -> AgendaRoundRow(row.line)
                             is AgendaTimelineRow.Booked -> AppointmentCard(
                                 item = row.item,
                                 enabled = !host.busy,
@@ -549,15 +565,28 @@ internal fun AgendaScreen(db: AppDatabase, data: AppData, host: ScreenHost) {
                             )
                         }
                         items(
-                            items = dayItems,
-                            key = { "week-booked-${it.id}" },
-                            contentType = { "booked" },
-                        ) { item ->
-                            AppointmentCard(
-                                item = item,
-                                enabled = !host.busy,
-                                onClick = { host.onOpenAppointment(item.id) },
-                            )
+                            items = withRoundRows(
+                                dayItems.map { AgendaTimelineRow.Booked(it) },
+                                roundRows.filter { it.line.date == date },
+                            ),
+                            key = { row ->
+                                when (row) {
+                                    is AgendaTimelineRow.Booked -> "week-booked-${row.item.id}"
+                                    is AgendaTimelineRow.Round -> "week-round-${row.line.pickup}-${row.line.atEpochMs}-${row.line.tripMinutes}"
+                                    is AgendaTimelineRow.FreeSlot -> "week-free-${row.date}-${row.time}-${row.professionalId}"
+                                }
+                            },
+                            contentType = { row -> if (row is AgendaTimelineRow.Round) "round" else "booked" },
+                        ) { row ->
+                            when (row) {
+                                is AgendaTimelineRow.Booked -> AppointmentCard(
+                                    item = row.item,
+                                    enabled = !host.busy,
+                                    onClick = { host.onOpenAppointment(row.item.id) },
+                                )
+                                is AgendaTimelineRow.Round -> AgendaRoundRow(row.line)
+                                is AgendaTimelineRow.FreeSlot -> Unit
+                            }
                         }
                     }
                 }
@@ -592,6 +621,11 @@ internal fun AgendaScreen(db: AppDatabase, data: AppData, host: ScreenHost) {
         )
     }
 }
+
+/** As saídas entram na hora delas, antes do carro da mesma hora; sem saída, a lista é a de sempre. */
+private fun withRoundRows(rows: List<AgendaTimelineRow>, rounds: List<AgendaTimelineRow.Round>): List<AgendaTimelineRow> =
+    if (rounds.isEmpty()) rows
+    else (rounds + rows).sortedBy { it.sortTime }
 
 @Composable
 private fun AgendaModeSelector(

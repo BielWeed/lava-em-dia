@@ -4,6 +4,7 @@ import com.barberflow.app.conversation.readCar
 import com.barberflow.app.conversation.MAX_CAR_LABEL_LENGTH
 import com.barberflow.app.conversation.CarSize
 import com.barberflow.app.conversation.CarReading
+import com.barberflow.app.conversation.cleanAddress
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -99,6 +100,7 @@ import com.barberflow.app.clientesconversas.candidatosDeCliente
 import com.barberflow.app.clientesconversas.sanitizeClientName
 import com.barberflow.app.data.AppDatabase
 import com.barberflow.app.data.AppointmentEntity
+import com.barberflow.app.data.BookedRounds
 import com.barberflow.app.data.BookingStore
 import com.barberflow.app.data.ClientEntity
 import com.barberflow.app.screens.AppData
@@ -173,6 +175,12 @@ internal fun NovoAgendamentoScreen(
     var carLabel by rememberSaveable { mutableStateOf("") }
     var carSizeCode by rememberSaveable { mutableStateOf("") }
     var carOfClientId by rememberSaveable { mutableStateOf("") }
+    // Busca e entrega: o tipo, os horários tocados (-1 = o app escolhe) e o endereço digitado (nulo = o último do cliente).
+    var transportName by rememberSaveable { mutableStateOf(Transport.OWN.name) }
+    var pickupChoice by rememberSaveable { mutableIntStateOf(-1) }
+    var deliveryChoice by rememberSaveable { mutableIntStateOf(-1) }
+    var typedAddress by rememberSaveable { mutableStateOf<String?>(null) }
+    var addressOfClientId by rememberSaveable { mutableStateOf("") }
     val initialDate = initialBookingDate(args.date, today)
     var userSelectedDate by rememberSaveable { mutableStateOf(false) }
     var userClearedInitialDate by rememberSaveable { mutableStateOf(false) }
@@ -254,13 +262,24 @@ internal fun NovoAgendamentoScreen(
     val selectedDate = maxOf(today, parseIsoDateOrDefault(selectedDateText, initialDate))
     val selectedLocalTime = parseIsoTimeOrNull(selectedTimeText)
 
+    // O endereço na tela era do cliente anterior: nunca passa para o próximo.
+    LaunchedEffect(clientId) {
+        if (clientId == addressOfClientId) return@LaunchedEffect
+        if (addressOfClientId.isNotEmpty()) typedAddress = null
+        addressOfClientId = clientId
+    }
+    // Rodada com carro marcado fecha a vaga como uma folga (quem busca é quem lava).
+    val blocks = remember(data.timeBlocks, data.rounds, data.appointments, data.professionals) {
+        blocksWithRounds(data.timeBlocks, data.rounds, data.appointments, data.professionals)
+    }
+
     // Lava-jato: as vagas são iguais, então a tela mostra os horários de todas e escolhe sozinha a primeira livre.
     val bays = remember(activeProfessionals, professionalId) {
         if (onlyBays(activeProfessionals)) activeProfessionals else activeProfessionals.filter { it.id == professionalId }
     }
     val selectedProfessional = if (onlyBays(activeProfessionals)) {
-        remember(bays, selectedDate, selectedLocalTime, selectedService, permitirEncaixe, nowEpochMs, zone, data.workingHours, data.timeBlocks, data.appointments) {
-            firstFreeBay(bays, selectedDate, selectedLocalTime, selectedService, permitirEncaixe, nowEpochMs, zone, data.workingHours, data.timeBlocks, data.appointments)
+        remember(bays, selectedDate, selectedLocalTime, selectedService, permitirEncaixe, nowEpochMs, zone, data.workingHours, blocks, data.appointments) {
+            firstFreeBay(bays, selectedDate, selectedLocalTime, selectedService, permitirEncaixe, nowEpochMs, zone, data.workingHours, blocks, data.appointments)
         } ?: bays.first()
     } else {
         bays.firstOrNull()
@@ -300,7 +319,7 @@ internal fun NovoAgendamentoScreen(
         nowEpochMs,
         zone,
         data.workingHours,
-        data.timeBlocks,
+        blocks,
         data.appointments,
     ) {
         bays.flatMap { bay ->
@@ -311,7 +330,7 @@ internal fun NovoAgendamentoScreen(
                 nowEpochMs = nowEpochMs,
                 zone = zone,
                 workingHours = data.workingHours,
-                blocks = data.timeBlocks,
+                blocks = blocks,
                 appointments = data.appointments,
             )
         }.distinct().sorted()
@@ -326,7 +345,7 @@ internal fun NovoAgendamentoScreen(
         nowEpochMs,
         zone,
         data.workingHours,
-        data.timeBlocks,
+        blocks,
         data.appointments,
     ) {
         if (!permitirEncaixe || selectedLocalTime == null || selectedService == null ||
@@ -342,7 +361,7 @@ internal fun NovoAgendamentoScreen(
                 nowEpochMs = nowEpochMs,
                 zone = zone,
                 workingHours = data.workingHours,
-                blocks = data.timeBlocks,
+                blocks = blocks,
                 appointments = data.appointments,
                 professionalId = selectedProfessional.id,
             ) == EncaixeResultado.Ok
@@ -351,11 +370,33 @@ internal fun NovoAgendamentoScreen(
     val readySlot = selectedLocalTime?.takeIf { it in availableSlots || selectedEncaixeValid }
     val selectedEncaixe = readySlot?.takeIf { it !in availableSlots }
 
+    val offeredTransport = offeredTransports(data.rounds, carSize, selectedProfessional?.id)
+    val transport = offeredTransport.firstOrNull { it.name == transportName } ?: Transport.OWN
+    val washStartEpochMs = readySlot?.let { unambiguousEpochMs(selectedDate, it, zone) }
+    val otherAppointments = data.appointments.filter { it.id != pendingAppointmentId }
+    val rounds = if (washStartEpochMs != null && selectedService != null) {
+        roundSelection(
+            data.rounds, zone, transport, washStartEpochMs, washStartEpochMs + selectedService.durationMinutes * 60_000L,
+            nowEpochMs, otherAppointments, pickupChoice, deliveryChoice,
+        )
+    } else {
+        RoundSelection(transport)
+    }
+    val roundNotice = roundWarning(data.rounds, zone, rounds, otherAppointments)
+    val transportFeeCents = data.rounds.priceCents * transport.trips
+    val address = typedAddress ?: lastAddress(data.appointments, clientId)
+    val bookedRounds = if (transport == Transport.OWN) {
+        BookedRounds()
+    } else {
+        washStartEpochMs?.let { rounds.booked(it, transportFeeCents, cleanAddress(address)) }
+    }
+
     // Só reconcilia depois que o expediente do profissional chegou do banco: os Flows de serviços, equipe e
     // expediente não têm ordem garantida (ex.: o app volta depois de o Android matá-lo), e com o expediente ainda
     // ausente a lista de livres é vazia e apagaria o horário que o toque de origem já trazia.
     val hoursLoaded = selectedProfessional != null &&
         data.timeBlocksLoaded &&
+        data.roundsLoaded &&
         data.appointmentsLoaded &&
         data.workingHours.any { it.professionalId == selectedProfessional.id }
     LaunchedEffect(
@@ -469,20 +510,31 @@ internal fun NovoAgendamentoScreen(
                         "o horário".takeIf { readySlot == null },
                     )
                     // Com o botão cinza, a tela diz o que falta em vez de deixar a pessoa procurar.
-                    val oQueFalta = when (faltando.size) {
+                    val escolhaFalta = when (faltando.size) {
                         0 -> null
                         4 -> if (sizedServices) "Escolha cliente, tamanho do carro, serviço e horário" else "Escolha cliente, serviço, profissional e horário"
                         1 -> "Falta escolher ${faltando.single()}"
                         else -> "Falta escolher ${faltando.dropLast(1).joinToString(", ")} e ${faltando.last()}"
                     }
+                    val oQueFalta = escolhaFalta ?: when {
+                        transport == Transport.OWN -> null
+                        !rounds.complete -> "Falta um horário de busca ou entrega que sirva"
+                        cleanAddress(address).isBlank() -> "Falta escrever o endereço"
+                        else -> null
+                    }
                     val temResumo = selectedService != null && readySlot != null
-                    val summaryText = if (selectedService != null && readySlot != null) {
+                    val summaryText = if (selectedService != null && readySlot != null && transport != Transport.OWN && rounds.complete) {
+                        formatRoundBookingSummaryLine(
+                            selectedDate, today, readySlot, selectedService.durationMinutes, rounds,
+                            selectedService.priceCents + transportFeeCents,
+                        )
+                    } else if (selectedService != null && readySlot != null) {
                         formatBookingSummaryLine(
                             date = selectedDate,
                             today = today,
                             startTime = readySlot,
                             durationMinutes = selectedService.durationMinutes,
-                            priceCents = selectedService.priceCents,
+                            priceCents = selectedService.priceCents + transportFeeCents,
                         )
                     } else {
                         oQueFalta.orEmpty()
@@ -522,7 +574,9 @@ internal fun NovoAgendamentoScreen(
                         selectedClient != null &&
                         selectedProfessional != null &&
                         selectedService != null &&
-                        readySlot != null
+                        readySlot != null &&
+                        data.roundsLoaded &&
+                        (transport == Transport.OWN || bookedRounds != null)
                     Button(
                         onClick = {
                             if (host.busy || executionState?.inFlight?.get() == true) return@Button
@@ -533,6 +587,9 @@ internal fun NovoAgendamentoScreen(
                             val date = selectedDate
                             val car = if (carSize == null) "" else carLabel.trim().ifEmpty { carSize.label }
                             val apptId = pendingAppointmentId
+                            val booked = bookedRounds ?: return@Button
+                            // Só passa por cima do limite quem viu o aviso na tela.
+                            val ownerDecided = roundNotice != null
                             reserveError = null
                             savingAppointmentFailureSeq = executionState?.failureSeq ?: 0
                             savingAppointmentId = apptId
@@ -589,7 +646,13 @@ internal fun NovoAgendamentoScreen(
                                                     status = STATUS_CONFIRMED,
                                                     priceCents = 0L,
                                                     car = car,
+                                                    pickupAtEpochMs = booked.pickupAtEpochMs,
+                                                    deliveryAtEpochMs = booked.deliveryAtEpochMs,
+                                                    roundMinutes = booked.roundMinutes,
+                                                    transportFeeCents = booked.transportFeeCents,
+                                                    address = booked.address,
                                                 ),
+                                                ownerDecided = ownerDecided,
                                             ).also { ok ->
                                                 if (ok) executionState?.markCommitted()
                                             }
@@ -936,6 +999,39 @@ internal fun NovoAgendamentoScreen(
                 }
             }
 
+            // --- Como o carro vem e volta ---
+            if (offeredTransport.size > 1) {
+                TransportSection(
+                    offered = offeredTransport,
+                    selection = rounds,
+                    washChosen = washStartEpochMs != null && selectedService != null,
+                    warning = roundNotice,
+                    enabled = !host.busy,
+                    onSelectTransport = {
+                        transportName = it.name
+                        reserveError = null
+                        savingAppointmentId = null
+                    },
+                    onSelectPickup = {
+                        pickupChoice = it
+                        reserveError = null
+                        savingAppointmentId = null
+                    },
+                    onSelectDelivery = {
+                        deliveryChoice = it
+                        reserveError = null
+                        savingAppointmentId = null
+                    },
+                    modifier = Modifier.padding(horizontal = 24.dp),
+                    address = address,
+                    onAddressChange = {
+                        typedAddress = it
+                        reserveError = null
+                        savingAppointmentId = null
+                    },
+                )
+            }
+
             if (scrollFooter) {
                 confirmFooter()
             } else {
@@ -993,7 +1089,7 @@ internal fun NovoAgendamentoScreen(
                         nowEpochMs = currentNow,
                         zone = zone,
                         workingHours = data.workingHours,
-                        blocks = data.timeBlocks,
+                        blocks = blocks,
                         appointments = data.appointments,
                         professionalId = bay.id,
                     ) }
@@ -1004,7 +1100,13 @@ internal fun NovoAgendamentoScreen(
                     encaixeError = null
                     savingAppointmentId = null
                 } else {
-                    encaixeError = encaixeMensagemErro(resultado)
+                    val livreSemRodadas = bays.any { bay ->
+                        encaixeValido(
+                            selectedDate, picked, selectedService.durationMinutes * 60_000L, currentNow, zone,
+                            data.workingHours, data.timeBlocks, data.appointments, bay.id,
+                        ) == EncaixeResultado.Ok
+                    }
+                    encaixeError = encaixeMensagem(resultado, livreSemRodadas)
                 }
             },
         )

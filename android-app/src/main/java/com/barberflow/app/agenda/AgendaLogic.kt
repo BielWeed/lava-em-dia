@@ -7,7 +7,7 @@ import com.barberflow.app.data.ProfessionalEntity
 import com.barberflow.app.data.ServiceEntity
 import com.barberflow.app.data.TimeBlockEntity
 import com.barberflow.app.data.WorkingHoursEntity
-import com.barberflow.app.data.effectivePriceCents
+import com.barberflow.app.data.totalPriceCents
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -100,6 +100,8 @@ internal data class AgendaAppointmentItem(
     val isPast: Boolean,
     val isNextUp: Boolean,
     val professionalId: String = "",
+    /** Busca, entrega, endereço e taxa em uma linha; vazio quando o cliente leva e retira. */
+    val transportLine: String = "",
 )
 
 internal sealed interface AgendaTimelineRow {
@@ -117,6 +119,11 @@ internal sealed interface AgendaTimelineRow {
         val bookingTime: LocalTime = time,
     ) : AgendaTimelineRow {
         override val sortTime: LocalTime get() = time
+    }
+
+    /** Uma saída para buscar ou entregar, com os carros dela. */
+    data class Round(val line: AgendaRoundLine) : AgendaTimelineRow {
+        override val sortTime: LocalTime get() = line.time
     }
 }
 
@@ -556,7 +563,7 @@ internal fun filterAgendaAppointments(
                 serviceName = safeDisplayName(service?.name, DEFAULT_SERVICE_NAME),
                 professionalName = carOrName(appointment, professionalsById[appointment.professionalId], DEFAULT_PROFESSIONAL_NAME),
                 priceCents = if (service != null || appointment.priceCents > 0L) {
-                    effectivePriceCents(appointment, service)
+                    totalPriceCents(appointment, service)
                 } else {
                     null
                 },
@@ -564,6 +571,7 @@ internal fun filterAgendaAppointments(
                 isPast = isPast,
                 isNextUp = false,
                 professionalId = appointment.professionalId,
+                transportLine = if (isCancelled) "" else transportSummaryLine(appointment, zone),
             )
         }
         .sortedWith(compareBy<AgendaAppointmentItem>({ it.startsAtEpochMs }, { it.id }))

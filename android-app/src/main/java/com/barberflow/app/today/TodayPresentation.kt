@@ -3,6 +3,7 @@ package com.barberflow.app.today
 import com.barberflow.app.agenda.joinDetails
 import com.barberflow.app.conversation.isBay
 import com.barberflow.app.agenda.safeDisplayName
+import com.barberflow.app.agenda.transportSummaryLine
 import com.barberflow.app.data.AppointmentEntity
 import com.barberflow.app.data.ClientEntity
 import com.barberflow.app.data.ProfessionalEntity
@@ -40,6 +41,8 @@ internal data class UpcomingAppointmentCardModel(
     val isNext: Boolean,
     val countdownLabel: String?,
     val priceLabel: String?,
+    /** Busca, entrega, endereço e taxa em uma linha; vazio quando o cliente leva e retira. */
+    val transportLine: String = "",
 )
 
 internal data class TodayPresentation(
@@ -220,7 +223,7 @@ internal fun buildTodayPresentation(
         } else {
             null
         }
-        val priceLabel = if (!isNext && (entry.hasService || raw.priceCents > 0L)) {
+        val priceLabel = if (!isNext && (entry.hasService || raw.priceCents > 0L || raw.transportFeeCents > 0L)) {
             formatBrl(entry.servicePriceCents)
         } else {
             null
@@ -239,6 +242,7 @@ internal fun buildTodayPresentation(
             isNext = isNext,
             countdownLabel = countdownLabel,
             priceLabel = priceLabel,
+            transportLine = transportSummaryLine(raw, zone),
         )
     }
 

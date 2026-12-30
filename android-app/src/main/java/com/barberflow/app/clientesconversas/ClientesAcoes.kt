@@ -331,6 +331,17 @@ class ClientesAcoes(
         return clientes.reminderKeysInRange(de, ate).any { reminderClientIdFromRequestKey(it) == clientId }
     }
 
+    /** Apaga os endereços já usados deste cliente. O de uma busca ou entrega por fazer fica, senão o dono não teria aonde ir. */
+    internal suspend fun apagarEndereco(clientId: String, now: Long): Int {
+        require(now >= 0)
+        return finishDespiteRotation {
+            db.withTransaction {
+                clientes.pastAddresses(clientId, now).sortedByDescending { it.length }.forEach { clientes.eraseAddressFromSent(clientId, it) }
+                clientes.erasePastAddresses(clientId, now)
+            }
+        }
+    }
+
     /**
      * Remove o cliente que nunca teve horário. As conversas dele viram "não é cliente" (como em Separar): o robô
      * pergunta o nome na próxima mensagem. Conversa bloqueada continua bloqueada, só perde o cliente. Tudo numa transação:

@@ -123,6 +123,9 @@ internal object ClientesTextos {
     const val BOTAO_DEVOLVER = "Devolver ao robô"
     const val BOTAO_BLOQUEAR = "Bloquear"
     const val BOTAO_DESBLOQUEAR = "Desbloquear"
+    const val BOTAO_APAGAR_ENDERECO = "Apagar endereço"
+    const val APAGAR_ENDERECO_AVISO = "Some dos horários que já passaram. Se há busca ou entrega marcada, o endereço dela continua."
+    const val ENDERECO_APAGADO = "Endereço apagado."
     const val BOTAO_JA_TENHO = "É um cliente que já tenho"
 
     const val STATUS_COM_VOCE_TITULO = "Com você — robô pausado"

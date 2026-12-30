@@ -87,6 +87,7 @@ private const val PAGE_MAIN = ""
 private const val PAGE_HOURS = "horarios"
 private const val PAGE_NEW_WASH = "novo"
 private const val PAGE_WASH_PREFIX = "servico:"
+private const val PAGE_ROUNDS = "busca"
 
 /** Um serviço como o dono vê: um nome e a tabela de preço por tamanho. */
 internal data class WashCard(val name: String, val prices: List<SizePrice>) {
@@ -126,7 +127,7 @@ internal fun readSizeDrafts(drafts: List<SizeDraft>): Pair<List<SizePrice>, Stri
     return prices to if (prices.isEmpty()) "Preencha o preço de pelo menos um tamanho." else null
 }
 
-/** Aba Lava-jato: serviços e preços, quantos carros ao mesmo tempo, dias e horários e ordem de chegada. */
+/** Aba Lava-jato: serviços e preços, quantos carros ao mesmo tempo, dias e horários, busca e entrega e ordem de chegada. */
 @Composable
 internal fun LavaJatoScreen(db: AppDatabase, data: AppData, host: ScreenHost, section: BarbeariaSection, sectionRequest: Int) {
     var page by rememberSaveable { mutableStateOf(PAGE_MAIN) }
@@ -140,6 +141,7 @@ internal fun LavaJatoScreen(db: AppDatabase, data: AppData, host: ScreenHost, se
     val cards = remember(data.services) { washCards(data.services) }
     when {
         page == PAGE_HOURS -> HoursPage(db, data, host) { page = PAGE_MAIN }
+        page == PAGE_ROUNDS -> BuscaEntregaPage(db, data, host) { page = PAGE_MAIN }
         page == PAGE_NEW_WASH -> WashPage(db, host, cards, null) { page = PAGE_MAIN }
         page.startsWith(PAGE_WASH_PREFIX) -> {
             val card = cards.firstOrNull { it.name == page.removePrefix(PAGE_WASH_PREFIX) }
@@ -210,6 +212,8 @@ private fun MainPage(db: AppDatabase, data: AppData, host: ScreenHost, cards: Li
                     ""
                 }
             }
+            Line()
+            OpenRow("Busca e entrega", roundsSummary(data.rounds), enabled = !host.busy) { open(PAGE_ROUNDS) }
             Line()
             Row(
                 Modifier.fillMaxWidth()
@@ -398,7 +402,7 @@ private fun WashPage(db: AppDatabase, host: ScreenHost, cards: List<WashCard>, c
 }
 
 @Composable
-private fun DiscardDialog(onStay: () -> Unit, onLeave: () -> Unit) = AlertDialog(
+internal fun DiscardDialog(onStay: () -> Unit, onLeave: () -> Unit) = AlertDialog(
     onDismissRequest = onStay,
     title = { Text("Sair sem salvar?") },
     text = { Text("O que você mudou aqui será perdido.") },
@@ -414,14 +418,14 @@ private fun SectionTitle(text: String) = Text(
 )
 
 @Composable
-private fun Hint(text: String, modifier: Modifier = Modifier) =
+internal fun Hint(text: String, modifier: Modifier = Modifier) =
     Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = modifier)
 
 @Composable
-private fun Line() = HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.surfaceVariant)
+internal fun Line() = HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.surfaceVariant)
 
 @Composable
-private fun CardBox(content: @Composable ColumnScope.() -> Unit) = Surface(
+internal fun CardBox(content: @Composable ColumnScope.() -> Unit) = Surface(
     modifier = Modifier.fillMaxWidth(),
     shape = MaterialTheme.shapes.medium,
     color = MaterialTheme.colorScheme.surface,
@@ -429,7 +433,7 @@ private fun CardBox(content: @Composable ColumnScope.() -> Unit) = Surface(
 ) { Column(Modifier.fillMaxWidth(), content = content) }
 
 @Composable
-private fun OpenRow(title: String, detail: String, enabled: Boolean, onClick: () -> Unit) = Row(
+internal fun OpenRow(title: String, detail: String, enabled: Boolean, onClick: () -> Unit) = Row(
     Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -442,7 +446,7 @@ private fun OpenRow(title: String, detail: String, enabled: Boolean, onClick: ()
 }
 
 @Composable
-private fun StepButton(sign: String, label: String, enabled: Boolean, onClick: () -> Unit) = OutlinedIconButton(
+internal fun StepButton(sign: String, label: String, enabled: Boolean, onClick: () -> Unit) = OutlinedIconButton(
     onClick = onClick,
     enabled = enabled,
     shape = CircleShape,

@@ -77,7 +77,7 @@ class ConversaIgualA101Test {
         }
 
     @Test fun `desligado o robo escreve igual a 1-0-1`() = runBlocking {
-        val actual = STYLES.joinToString("") { style -> transcript(style, walkIn = false) } + transcript(STYLES.first(), walkIn = true)
+        val actual = STYLES.map { style -> transcript(style, walkIn = false) }.joinToString("") + transcript(STYLES.first(), walkIn = true)
         File("build").mkdirs()
         println("<<<TRANSCRICAO\n${actual}TRANSCRICAO>>>")
         assertEquals(File("src/test/resources/conversa-1.0.1.txt").readText().replace("\r\n", "\n"), actual)

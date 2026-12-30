@@ -343,6 +343,7 @@ internal fun AppointmentCard(
         append(item.clientName)
         append(", ")
         append(subtitle)
+        if (item.transportLine.isNotEmpty()) append(", ${item.transportLine}")
         if (!item.isPast) {
             append(", ")
             append("${item.durationMinutes} min")
@@ -411,6 +412,7 @@ internal fun AppointmentCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                AppointmentTransportLine(item.transportLine)
                 trailingBadge?.invoke()
             }
         } else {
@@ -442,6 +444,7 @@ internal fun AppointmentCard(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    AppointmentTransportLine(item.transportLine)
                 }
                 if (trailingBadge != null) {
                     Spacer(Modifier.width(8.dp))
@@ -484,6 +487,45 @@ internal fun AppointmentCard(
                 color = containerColor,
                 border = border,
                 content = cardContent,
+            )
+        }
+    }
+}
+
+@Composable
+private fun AppointmentTransportLine(line: String) {
+    if (line.isEmpty()) return
+    Text(text = line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/** A saída na linha do tempo: não é folga nem agendamento, só informa que o dono estará na rua. */
+@Composable
+internal fun AgendaRoundRow(line: AgendaRoundLine, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = line.time.format(TIME_FORMATTER),
+            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier
+                .widthIn(min = 48.dp)
+                .padding(top = 12.dp),
+        )
+        Surface(
+            modifier = Modifier.weight(1f),
+            shape = MaterialTheme.shapes.medium,
+            color = MaterialTheme.colorScheme.primaryContainer,
+        ) {
+            Text(
+                text = line.title,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
             )
         }
     }

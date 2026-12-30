@@ -1,5 +1,6 @@
 package com.barberflow.app.screens
 
+import com.barberflow.app.agenda.RoundSettings
 import com.barberflow.app.data.AppointmentEntity
 import com.barberflow.app.data.BotSettingsEntity
 import com.barberflow.app.data.ClientEntity
@@ -42,6 +43,13 @@ internal data class AppData(
     val conversationsFailed: Boolean = false,
     /** Nova tentativa de leitura das conversas (botão "Tentar de novo" do cartão 02d) em andamento. */
     val conversationsRetrying: Boolean = false,
+    /** Busca e entrega como está salva; desligada até o banco responder. */
+    val rounds: RoundSettings = RoundSettings(),
+    val roundsLoaded: Boolean = true,
+    /** Já foi salva alguma vez: só a primeira configuração escolhe o padrão de "Paro de lavar quando saio". */
+    val roundsConfigured: Boolean = false,
+    /** A chave Pix quando o pagamento escolhido é Pix; vazia nos outros casos. */
+    val pixKey: String = "",
 )
 
 /** O que a tela pode pedir ao host: gravar com aviso de resultado, ir a outro lugar, abrir um agendamento. */

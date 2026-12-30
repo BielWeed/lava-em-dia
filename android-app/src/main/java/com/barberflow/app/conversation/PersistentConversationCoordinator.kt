@@ -3396,7 +3396,8 @@ class PersistentConversationCoordinator(
         val name = confirmedClientName(clientId)?.let(::extractFirstName)?.let { whatsappBold(it) }.orEmpty()
         val price = effectivePriceCents(booking, db.dao().service(booking.serviceId))
         return Transition(
-            session,
+            // O endereço fica na marcação; a conversa encerrada não guarda outra cópia dele.
+            session.copy(transport = null),
             joinBlocks(
                 sign(emoji, withEmojis) + "*$title*" + if (name.isEmpty()) "!" else ", $name!",
                 roundSummary(session, price, pix)?.lines(withEmojis).orEmpty(),

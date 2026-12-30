@@ -215,6 +215,47 @@ class BuscaEntregaDataTest {
         }
     }
 
+    @Test fun `trocar o cliente nao leva o endereco do outro`() = runBlocking {
+        val db = memory()
+        try {
+            seed(db)
+            assertTrue(BookingStore(db).reserve(trip("a", "c")))
+            assertFalse(BookingStore(db).changeClient("a", "d").changed)
+            assertEquals("c", db.dao().appointment("a")!!.clientId)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test fun `apagar endereco limpa o que passou e guarda o que falta fazer`() = runBlocking {
+        val db = memory()
+        try {
+            seed(db)
+            val dao = db.dao()
+            dao.saveMessagingBinding(MessagingBindingEntity(conversationId = "chat", clientId = "c", displayLabel = "Ana", paused = false, lastSeenAt = 1))
+            dao.enqueue(OutboxEntity("m", "chat", "Endereço: Rua A, 1", "m", state = "SENT"))
+            assertTrue(BookingStore(db).reserve(trip("a", "c")))
+            val clientes = db.clientesDao()
+            assertEquals("a entrega das 17 às 18 ainda não terminou", emptyList<String>(), clientes.pastAddresses("c", at(17, 59)))
+            assertEquals(0, clientes.erasePastAddresses("c", at(17, 59)))
+            assertEquals(listOf("Rua A, 1"), clientes.pastAddresses("c", at(18)))
+            assertEquals(1, clientes.eraseAddressFromSent("c", "Rua A, 1"))
+            assertEquals(1, clientes.erasePastAddresses("c", at(18)))
+            assertEquals("", dao.appointment("a")!!.address)
+            assertEquals("Endereço: (endereço apagado)", dao.outboxMessage("m")!!.body)
+            // A cópia feita depois de apagar continua restaurando.
+            val other = memory()
+            try {
+                LocalDataTransfer(other).restoreJson(LocalDataTransfer(db).exportJson())
+                assertEquals("", other.dao().appointment("a")!!.address)
+            } finally {
+                other.close()
+            }
+        } finally {
+            db.close()
+        }
+    }
+
     @Test fun `copia leva a busca e entrega e copia antiga continua servindo`() = runBlocking {
         val from = memory()
         val to = memory()

@@ -163,6 +163,8 @@ internal data class ClienteDetalheModelo(
     val jaTenhoConversaId: String?,
     val dicaSemConversa: String?,
     val whatsapp: BlocoWhatsApp,
+    /** Há endereço de busca ou entrega já feita para apagar. */
+    val podeApagarEndereco: Boolean = false,
 )
 
 /** Os clientes que "É outro cliente" e "É um cliente que já tenho" oferecem: todos, menos o provisório do robô que tem conversa. */
@@ -271,6 +273,10 @@ internal fun montarDetalhe(
         jaTenhoConversaId = if (naoECliente) reaisAtivas.firstOrNull()?.conversationId else null,
         dicaSemConversa = if (cliente != null && semConversa && origem !is OrigemCliente.Contatos) ClientesTextos.DICA_SEM_CONVERSA else null,
         whatsapp = whatsapp,
+        podeApagarEndereco = cliente != null && appointments.any {
+            it.clientId == cliente.id && it.address.isNotEmpty() &&
+                (it.status != "CONFIRMED" || maxOf(it.endsAtEpochMs, it.deliveryAtEpochMs + it.roundMinutes * 60_000L) <= now)
+        },
     )
 }
 
@@ -434,6 +440,7 @@ internal fun ClienteDetalheSheet(
     var pedindoBloquear by rememberSaveable(saver = BooleanStateSaver) { mutableStateOf(false) }
     var pedindoDesbloquear by rememberSaveable(saver = BooleanStateSaver) { mutableStateOf(false) }
     var separando by rememberSaveable { mutableStateOf<String?>(null) }
+    var pedindoApagarEndereco by rememberSaveable(saver = BooleanStateSaver) { mutableStateOf(false) }
     var erro by rememberSaveable { mutableStateOf<String?>(null) }
     fun atualizarErro(mensagem: String?) {
         erro = mensagem
@@ -474,6 +481,7 @@ internal fun ClienteDetalheSheet(
             // Todos: o robô pode ter bloqueado sozinho só um dos números enquanto o app estava morto.
             "bloquear" -> alvos.isNotEmpty() && alvos.none { it in detalhe.bloquearConversaIds }
             "desbloquear" -> alvos.any { it !in detalhe.desbloquearConversaIds }
+            "apagar-endereco" -> !detalhe.podeApagarEndereco
             "separar" -> alvos.singleOrNull()?.let { id -> itens.none { it.id == id } } == true
             "religar" -> alvos.singleOrNull()?.let { id ->
                 itens.none { it.id == id } && detalhe.jaTenhoConversaId != id
@@ -622,6 +630,7 @@ internal fun ClienteDetalheSheet(
                         atualizarErro(null)
                         corrigindo = id
                     },
+                    onApagarEndereco = { pedindoApagarEndereco = true },
                 )
             }
             Etapa.CORRIGIR -> Column(
@@ -737,6 +746,30 @@ internal fun ClienteDetalheSheet(
             onCancelar = { pedindoDesbloquear = false },
         )
     }
+    val clienteDoEndereco = detalhe.clientId
+    if (pedindoApagarEndereco && clienteDoEndereco != null) {
+        ConfirmacaoPilula(
+            titulo = ClientesTextos.BOTAO_APAGAR_ENDERECO + "?",
+            mensagem = ClientesTextos.APAGAR_ENDERECO_AVISO,
+            confirmar = ClientesTextos.BOTAO_APAGAR_ENDERECO,
+            destrutiva = true,
+            ocupado = host.busy,
+            onConfirmar = {
+                pedindoApagarEndereco = false
+                rodar("apagar-endereco", listOf(clienteDoEndereco)) {
+                    acoes.apagarEndereco(clienteDoEndereco, clientesNowEpochMs())
+                    updateScreenAfterSave(isActive = isOverlayActive) {
+                        acaoEmCurso = null
+                        acaoAlvos = null
+                        atualizarErro(null)
+                        onFechar()
+                    }
+                    ClientesTextos.ENDERECO_APAGADO
+                }
+            },
+            onCancelar = { pedindoApagarEndereco = false },
+        )
+    }
     val idParaSeparar = separando
     if (idParaSeparar != null) {
         val item = itens.firstOrNull { it.id == idParaSeparar }
@@ -779,6 +812,7 @@ private fun DetalheConteudo(
     onDesbloquear: (List<String>) -> Unit,
     onJaTenho: (String) -> Unit,
     onCorrigir: (String) -> Unit,
+    onApagarEndereco: () -> Unit,
 ) {
     val cores = MaterialTheme.colorScheme
     BoxWithConstraints(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
@@ -860,6 +894,9 @@ private fun DetalheConteudo(
         }
         if (detalhe.desbloquearConversaIds.isNotEmpty()) {
             BotaoDetalhe(ClientesTextos.BOTAO_DESBLOQUEAR, null, Estilo.NEUTRO, !ocupado) { onDesbloquear(detalhe.desbloquearConversaIds) }
+        }
+        if (detalhe.podeApagarEndereco) {
+            BotaoDetalhe(ClientesTextos.BOTAO_APAGAR_ENDERECO, null, Estilo.NEUTRO, !ocupado, onClick = onApagarEndereco)
         }
         detalhe.dicaSemConversa?.let {
             Text(text = it, style = MaterialTheme.typography.bodyMedium, color = cores.onSurfaceVariant)

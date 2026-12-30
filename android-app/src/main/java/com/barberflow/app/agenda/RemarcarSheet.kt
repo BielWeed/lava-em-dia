@@ -75,6 +75,7 @@ import com.barberflow.app.clientesconversas.candidatosDeCliente
 import com.barberflow.app.data.AppDatabase
 import com.barberflow.app.data.BookingStore
 import com.barberflow.app.data.effectivePriceCents
+import com.barberflow.app.data.totalPriceCents
 import com.barberflow.app.screens.AppData
 import com.barberflow.app.screens.ScreenHost
 import com.barberflow.app.ui.BooleanStateSaver
@@ -174,6 +175,10 @@ internal fun RemarcarSheet(
     var showTimePicker by rememberSaveable(appointment.id, saver = BooleanStateSaver) { mutableStateOf(false) }
     var encaixeError by rememberSaveable(appointment.id) { mutableStateOf<String?>(null) }
     var rescheduleError by rememberSaveable(appointment.id) { mutableStateOf<String?>(null) }
+    // Carro com busca ou entrega: se continua assim no horário novo e quais horários foram tocados (-1 = o app escolhe).
+    var keepTransport by rememberSaveable(appointment.id, saver = BooleanStateSaver) { mutableStateOf(true) }
+    var pickupChoice by rememberSaveable(appointment.id) { mutableIntStateOf(-1) }
+    var deliveryChoice by rememberSaveable(appointment.id) { mutableIntStateOf(-1) }
     LaunchedEffect(zone, today, initialTargetDate, storeZoneLoaded, host.busy) {
         if (!storeZoneLoaded || host.busy) return@LaunchedEffect
         val currentTarget = parseIsoDateOrDefault(targetDateText, initialTargetDate)
@@ -269,6 +274,10 @@ internal fun RemarcarSheet(
     val isConfirmed = appointment.status == STATUS_CONFIRMED
     val bays = remember(data.professionals, appointment.professionalId) { baysFor(data.professionals, appointment.professionalId) }
     val canReschedule = bays.any { canRescheduleAppointment(appointment.copy(professionalId = it), data.services, data.professionals, data.clients) }
+    // As saídas dos outros carros fecham a vaga como uma folga; a deste não conta contra ele mesmo.
+    val blocks = remember(data.timeBlocks, data.rounds, data.appointments, data.professionals, appointment.id) {
+        blocksWithRounds(data.timeBlocks, data.rounds, data.appointments, data.professionals, appointment.id)
+    }
 
     val availableSlots = remember(
         appointment,
@@ -276,7 +285,7 @@ internal fun RemarcarSheet(
         nowEpochMs,
         zone,
         data.workingHours,
-        data.timeBlocks,
+        blocks,
         data.appointments,
         data.services,
         data.professionals,
@@ -288,7 +297,7 @@ internal fun RemarcarSheet(
             nowEpochMs = nowEpochMs,
             zone = zone,
             workingHours = data.workingHours,
-            blocks = data.timeBlocks,
+            blocks = blocks,
             appointments = data.appointments,
             services = data.services,
             professionals = data.professionals,
@@ -307,7 +316,7 @@ internal fun RemarcarSheet(
         nowEpochMs,
         zone,
         data.workingHours,
-        data.timeBlocks,
+        blocks,
         data.appointments,
     ) {
         if (!canReschedule || !permitirEncaixe || selectedLocalTime == null) {
@@ -323,7 +332,7 @@ internal fun RemarcarSheet(
                     nowEpochMs = nowEpochMs,
                     zone = zone,
                     workingHours = data.workingHours,
-                    blocks = data.timeBlocks,
+                    blocks = blocks,
                     appointments = data.appointments,
                     professionalId = bay,
                     excludeAppointmentId = appointment.id,
@@ -332,6 +341,27 @@ internal fun RemarcarSheet(
     }
     val readySlot = selectedLocalTime?.takeIf { it in availableSlots || selectedEncaixeValid }
     val selectedEncaixe = readySlot?.takeIf { it !in availableSlots }
+
+    val bookedTransport = appointment.transport
+    val transport = if (keepTransport) bookedTransport else Transport.OWN
+    val washStartEpochMs = readySlot?.let { unambiguousEpochMs(targetDate, it, zone) }
+    val otherAppointments = data.appointments.filter { it.id != appointment.id }
+    val rounds = if (washStartEpochMs != null) {
+        roundSelection(
+            data.rounds, zone, transport, washStartEpochMs, washStartEpochMs + originalDurationMs, nowEpochMs,
+            otherAppointments, pickupChoice, deliveryChoice, current = appointment,
+        )
+    } else {
+        RoundSelection(transport)
+    }
+    val roundNotice = roundWarning(data.rounds, zone, rounds, otherAppointments)
+    // Sem busca nem entrega não há o que mudar nas rodadas; a taxa combinada na marcação continua a mesma.
+    val newRounds = if (bookedTransport != Transport.OWN && washStartEpochMs != null) {
+        rounds.booked(washStartEpochMs, appointment.transportFeeCents, appointment.address)
+    } else {
+        null
+    }
+    val roundsReady = bookedTransport == Transport.OWN || (data.roundsLoaded && newRounds != null)
 
     // A lista de escolha esconde provisórios do robô com conversa (como a aba Clientes); o cliente atual do agendamento segue visível pelo `data.clients` acima.
     val changeClientCandidates = remember(data.clients, data.messagingBindings) {
@@ -545,7 +575,7 @@ internal fun RemarcarSheet(
                         append(joinDetails(serviceName, professionalName))
                         if (service != null || appointment.priceCents > 0L) {
                             append(" · ")
-                            append(formatPriceBrl(effectivePriceCents(appointment, service)))
+                            append(formatPriceBrl(totalPriceCents(appointment, service)))
                         }
                     }
                     Text(
@@ -574,6 +604,26 @@ internal fun RemarcarSheet(
                             ),
                             color = MaterialTheme.colorScheme.onSurface,
                         )
+                    }
+                    val tripLines = transportLines(appointment, zone)
+                    if (tripLines.isNotEmpty()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            // A taxa aparece separada: o valor lá em cima já é o total.
+                            if (appointment.transportFeeCents > 0L && (service != null || appointment.priceCents > 0L)) {
+                                Text(
+                                    text = "Lavagem: ${formatPriceBrl(effectivePriceCents(appointment, service))}",
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
+                            tripLines.forEach { line ->
+                                Text(
+                                    text = line,
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
+                        }
                     }
                     if (clientPhone.isNotEmpty()) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -607,7 +657,8 @@ internal fun RemarcarSheet(
 
                     Spacer(Modifier.height(4.dp))
 
-                    if (isBay(appointment.professionalId) && originalStartZoned.toLocalDate() == today) {
+                    // Quem tem entrega não vem buscar: o aviso dele é o "Estou levando", na tela Hoje.
+                    if (isBay(appointment.professionalId) && originalStartZoned.toLocalDate() == today && appointment.deliveryAtEpochMs == 0L) {
                         CarReadyButton(clientName = client?.name.orEmpty(), phone = client?.phone.orEmpty(), car = appointment.car, host = host)
                     }
 
@@ -640,42 +691,50 @@ internal fun RemarcarSheet(
                         )
                     }
 
-                    OutlinedButton(
-                        onClick = {
-                            if (host.busy) return@OutlinedButton
-                            seenStartsAtEpochMs = appointment.startsAtEpochMs
-                            pendingAcknowledgedStartEpochMs = null
-                            pendingDbAcknowledge = false
-                            cancelError = null
-                            savingCancel = false
-                            savingChangeClientId = null
-                            sheetStepName = RemarcarSheetStep.CHANGE_CLIENT.name
-                            clientSearch = ""
-                            changeClientError = null
-                            pendingNewClientId = null
-                        },
-                        enabled = !host.busy,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 52.dp),
-                        shape = MaterialTheme.shapes.medium,
-                        border = BorderStroke(
-                            width = 1.dp,
-                            color = if (!host.busy) {
-                                MaterialTheme.colorScheme.outline
-                            } else {
-                                MaterialTheme.colorScheme.outlineVariant
-                            },
-                        ),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = MaterialTheme.colorScheme.primary,
-                        ),
-                    ) {
+                    if (bookedTransport != Transport.OWN) {
                         Text(
-                            text = "Trocar cliente",
-                            style = MaterialTheme.typography.titleMedium,
-                            textAlign = TextAlign.Center,
+                            text = "Para trocar o cliente de um carro com busca ou entrega, cancele e marque de novo: o endereço muda junto.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                    } else {
+                        OutlinedButton(
+                            onClick = {
+                                if (host.busy) return@OutlinedButton
+                                seenStartsAtEpochMs = appointment.startsAtEpochMs
+                                pendingAcknowledgedStartEpochMs = null
+                                pendingDbAcknowledge = false
+                                cancelError = null
+                                savingCancel = false
+                                savingChangeClientId = null
+                                sheetStepName = RemarcarSheetStep.CHANGE_CLIENT.name
+                                clientSearch = ""
+                                changeClientError = null
+                                pendingNewClientId = null
+                            },
+                            enabled = !host.busy,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 52.dp),
+                            shape = MaterialTheme.shapes.medium,
+                            border = BorderStroke(
+                                width = 1.dp,
+                                color = if (!host.busy) {
+                                    MaterialTheme.colorScheme.outline
+                                } else {
+                                    MaterialTheme.colorScheme.outlineVariant
+                                },
+                            ),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = MaterialTheme.colorScheme.primary,
+                            ),
+                        ) {
+                            Text(
+                                text = "Trocar cliente",
+                                style = MaterialTheme.typography.titleMedium,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
                     }
 
                     cancelError?.takeIf { it.isNotBlank() }?.let { message ->
@@ -768,6 +827,14 @@ internal fun RemarcarSheet(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    val tripLine = transportSummaryLine(appointment, zone)
+                    if (tripLine.isNotEmpty()) {
+                        Text(
+                            text = tripLine,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
 
                 HorizontalDivider(
@@ -824,6 +891,32 @@ internal fun RemarcarSheet(
                     }
                 }
 
+                if (bookedTransport != Transport.OWN) {
+                    TransportSection(
+                        offered = listOf(bookedTransport, Transport.OWN),
+                        selection = rounds,
+                        washChosen = washStartEpochMs != null,
+                        warning = roundNotice,
+                        enabled = !host.busy,
+                        onSelectTransport = {
+                            keepTransport = it != Transport.OWN
+                            rescheduleError = null
+                            savingRescheduleStartEpochMs = null
+                        },
+                        onSelectPickup = {
+                            pickupChoice = it
+                            rescheduleError = null
+                            savingRescheduleStartEpochMs = null
+                        },
+                        onSelectDelivery = {
+                            deliveryChoice = it
+                            rescheduleError = null
+                            savingRescheduleStartEpochMs = null
+                        },
+                        modifier = Modifier.padding(horizontal = 24.dp),
+                    )
+                }
+
                 rescheduleError?.takeIf { it.isNotBlank() }?.let { message ->
                     Text(
                         text = message,
@@ -845,12 +938,16 @@ internal fun RemarcarSheet(
                         val apptId = appointment.id
                         val expectedStart = seenStartsAtEpochMs
                         val durationMs = originalDurationMs
+                        if (!roundsReady) return@Button
+                        val movedRounds = newRounds
+                        // Só passa por cima do limite quem viu o aviso na tela.
+                        val ownerDecided = roundNotice != null
                         // A vaga em que o horário novo cabe; a própria vem primeiro na lista.
                         val targetBay = bays.firstOrNull { bay ->
                             slot in rescheduleFreeSlots(appointment.copy(professionalId = bay), date, nowEpochMs, zone, data.workingHours,
-                                data.timeBlocks, data.appointments, data.services, data.professionals, data.clients)
+                                blocks, data.appointments, data.services, data.professionals, data.clients)
                         } ?: bays.firstOrNull { bay ->
-                            encaixeValido(date, slot, durationMs, nowEpochMs, zone, data.workingHours, data.timeBlocks,
+                            encaixeValido(date, slot, durationMs, nowEpochMs, zone, data.workingHours, blocks,
                                 data.appointments, bay, appointment.id) == EncaixeResultado.Ok
                         }
                         val targetStart = unambiguousEpochMs(date, slot, zone)
@@ -908,6 +1005,8 @@ internal fun RemarcarSheet(
                                             operationId = opId,
                                             expectedStartsAtEpochMs = expectedStart,
                                             professionalId = targetBay,
+                                            rounds = movedRounds,
+                                            ownerDecided = ownerDecided,
                                         )
                                         val current = if (ok) null else db.dao().appointment(apptId)
                                         if (ok || (current != null && current.status == STATUS_CONFIRMED && current.startsAtEpochMs == newStart)) {
@@ -992,7 +1091,7 @@ internal fun RemarcarSheet(
                             }
                         }
                     },
-                    enabled = !host.busy && canReschedule && readySlot != null,
+                    enabled = !host.busy && canReschedule && readySlot != null && roundsReady,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 24.dp)
@@ -1088,7 +1187,7 @@ internal fun RemarcarSheet(
                         nowEpochMs = currentNow,
                         zone = zone,
                         workingHours = data.workingHours,
-                        blocks = data.timeBlocks,
+                        blocks = blocks,
                         appointments = data.appointments,
                         professionalId = bay,
                         excludeAppointmentId = appointment.id,
@@ -1099,7 +1198,13 @@ internal fun RemarcarSheet(
                         encaixeError = null
                         savingRescheduleStartEpochMs = null
                     } else {
-                        encaixeError = encaixeMensagemErro(resultado)
+                        val livreSemRodadas = bays.any { bay ->
+                            encaixeValido(
+                                targetDate, picked, originalDurationMs, currentNow, zone, data.workingHours, data.timeBlocks,
+                                data.appointments, bay, appointment.id,
+                            ) == EncaixeResultado.Ok
+                        }
+                        encaixeError = encaixeMensagem(resultado, livreSemRodadas)
                     }
                 }
             },

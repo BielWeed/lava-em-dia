@@ -1018,6 +1018,8 @@ class BookingStore(private val db: AppDatabase, private val now: () -> Long = Sy
         }
         if (db.dao().client(newClientId) == null) return@withTransaction ChangeClientResult(changed = false)
         if (current.clientId == newClientId) return@withTransaction ChangeClientResult(changed = true)
+        // O endereço, a taxa e os avisos são do cliente antigo: mandaria o dono buscar o carro de um na casa do outro.
+        if (current.transport != Transport.OWN) return@withTransaction ChangeClientResult(changed = false)
         db.dao().updateAppointment(current.copy(clientId = newClientId))
         val cancelledReminders = db.dao().cancelPendingReminders(appointmentId)
         db.dao().cancelConfirmationsForAppointment(current.clientId, appointmentId)

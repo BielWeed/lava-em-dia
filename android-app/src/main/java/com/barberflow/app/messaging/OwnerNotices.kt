@@ -78,6 +78,9 @@ internal data class BookingNotice(
     val zone: ZoneId,
     val nowEpochMs: Long = startsAtEpochMs,
     val car: String = "",
+    /** Rodada de busca e de entrega do carro; 0 = sem ela. */
+    val pickupAtEpochMs: Long = 0,
+    val deliveryAtEpochMs: Long = 0,
 )
 
 /**
@@ -222,6 +225,8 @@ internal object OwnerNoticeDelivery {
                 car = appointment.car,
                 zone = zone,
                 nowEpochMs = if (at > 0L) at else System.currentTimeMillis(),
+                pickupAtEpochMs = appointment.pickupAtEpochMs,
+                deliveryAtEpochMs = appointment.deliveryAtEpochMs,
             ),
         )
     }
@@ -377,20 +382,28 @@ internal class BookingAlerts(
                 val dayFormatter = if (at.year == todayYear) DAY_MONTH else DAY_MONTH_YEAR
                 return "${at.format(dayFormatter)} às ${at.format(TIME_FORMATTER)}"
             }
+            fun time(epochMs: Long): String = Instant.ofEpochMilli(epochMs).atZone(notice.zone).format(TIME_FORMATTER)
+            // Quem precisa sair para buscar é o dono: o aviso diz a que horas. Só com entrega, a hora de levar.
+            val trip = when {
+                notice.pickupAtEpochMs > 0L -> " · com busca às ${time(notice.pickupAtEpochMs)}"
+                notice.deliveryAtEpochMs > 0L -> " · com entrega às ${time(notice.deliveryAtEpochMs)}"
+                else -> ""
+            }
             return when (notice.kind) {
                 BookingChangeKind.BOOKED -> {
                     val at = Instant.ofEpochMilli(notice.startsAtEpochMs).atZone(notice.zone)
                     val weekday = at.dayOfWeek.getDisplayName(TextStyle.FULL, AGENDA_LOCALE)
                         .replaceFirstChar { it.titlecase(AGENDA_LOCALE) }
                     "$weekday ${dayAndTime(notice.startsAtEpochMs)} · " +
-                        joinDetails(notice.serviceName + if (notice.professionalName.isBlank()) "" else " com ${notice.professionalName}", notice.car)
+                        joinDetails(notice.serviceName + if (notice.professionalName.isBlank()) "" else " com ${notice.professionalName}", notice.car) +
+                        trip
                 }
                 BookingChangeKind.CANCELLED ->
                     "${dayAndTime(notice.previousStartsAtEpochMs ?: notice.startsAtEpochMs)} ficou livre"
                 BookingChangeKind.RESCHEDULED -> {
                     val old = notice.previousStartsAtEpochMs
-                    if (old == null) "Agora ${dayAndTime(notice.startsAtEpochMs)}"
-                    else "${dayAndTime(old)} → ${dayAndTime(notice.startsAtEpochMs)}"
+                    (if (old == null) "Agora ${dayAndTime(notice.startsAtEpochMs)}"
+                    else "${dayAndTime(old)} → ${dayAndTime(notice.startsAtEpochMs)}") + trip
                 }
             }
         }

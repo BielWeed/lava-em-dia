@@ -5,7 +5,7 @@ import com.barberflow.app.data.AppointmentEntity
 import com.barberflow.app.data.ClientEntity
 import com.barberflow.app.data.ProfessionalEntity
 import com.barberflow.app.data.ServiceEntity
-import com.barberflow.app.data.effectivePriceCents
+import com.barberflow.app.data.totalPriceCents
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -151,7 +151,8 @@ internal fun buildTodaySummaryWithEntries(
             TodayDayEntry(
                 appointment = appointment,
                 item = item,
-                servicePriceCents = effectivePriceCents(appointment, service),
+                // O que o cliente paga: com busca ou entrega, a taxa entra junto.
+                servicePriceCents = totalPriceCents(appointment, service),
                 hasService = service != null,
             )
         }

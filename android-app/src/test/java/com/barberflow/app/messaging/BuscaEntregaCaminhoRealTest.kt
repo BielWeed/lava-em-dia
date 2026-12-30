@@ -7,6 +7,7 @@ import com.barberflow.app.agenda.Round
 import com.barberflow.app.agenda.RoundSettings
 import com.barberflow.app.conversation.CarSize
 import com.barberflow.app.data.AppDatabase
+import com.barberflow.app.data.AppointmentEntity
 import com.barberflow.app.data.BotSettingsEntity
 import com.barberflow.app.data.ClientEntity
 import com.barberflow.app.data.LocalConversationSettings
@@ -80,6 +81,17 @@ class BuscaEntregaCaminhoRealTest {
         has(say("1"), "Horário confirmado")
         assertEquals("Rua das Flores, 123, Centro", db.dao().upcoming("client", 0).single().address)
         assertEquals("a conversa encerrada não guarda o endereço", "", db.dao().conversation(chat)!!.transport)
+    }
+
+    @Test fun `sim repetido no mesmo endereco nao vira numero da casa`() = runBlocking {
+        val old = clock - 7 * 86_400_000L
+        db.dao().insertAppointment(
+            AppointmentEntity("old", "client", "vaga-1", db.dao().activeServices().single().id, old, old + 4_200_000L, "CONFIRMED", 7000,
+                pickupAtEpochMs = old - 3_600_000L, roundMinutes = 60, address = "Rua das Flores, Centro"),
+        )
+        has(say("oi", "1", "hb20 branco", "lavagem completa", "2", "1"), "É no mesmo endereço?")
+        has(receive(event("1"), event("1")), "Qual é o número?")
+        has(say("45"), "Rua das Flores, Centro, 45")
     }
 
     @Test fun `localizacao pede por escrito so quando o robo perguntou o endereco`() = runBlocking {

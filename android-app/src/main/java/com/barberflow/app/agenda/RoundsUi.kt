@@ -198,6 +198,10 @@ internal fun roundWarning(settings: RoundSettings, zone: ZoneId, selection: Roun
     return problems.distinct().joinToString(" ").takeIf { it.isNotEmpty() }
 }
 
+/** As viagens gravadas já são estas? Nulo = nada pedido sobre elas. */
+internal fun AppointmentEntity.hasRounds(rounds: BookedRounds?): Boolean =
+    rounds == null || (pickupAtEpochMs == rounds.pickupAtEpochMs && deliveryAtEpochMs == rounds.deliveryAtEpochMs)
+
 /** O endereço da última vez deste cliente, ou vazio. */
 internal fun lastAddress(appointments: List<AppointmentEntity>, clientId: String): String =
     appointments.filter { it.clientId == clientId && it.address.isNotBlank() }.maxByOrNull { it.startsAtEpochMs }?.address.orEmpty()

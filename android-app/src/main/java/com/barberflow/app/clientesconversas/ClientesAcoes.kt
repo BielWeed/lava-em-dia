@@ -14,6 +14,7 @@ import com.barberflow.app.contatos.soltaEventKey
 import com.barberflow.app.contatos.juntoEventKey
 import com.barberflow.app.contatos.variosEventKey
 import com.barberflow.app.conversation.ConversationMenuEntity
+import com.barberflow.app.conversation.withoutAddress
 import com.barberflow.app.data.AppDatabase
 import com.barberflow.app.data.AppointmentEntity
 import com.barberflow.app.data.ClientEntity
@@ -336,7 +337,16 @@ class ClientesAcoes(
         require(now >= 0)
         return finishDespiteRotation {
             db.withTransaction {
-                clientes.pastAddresses(clientId, now).sortedByDescending { it.length }.forEach { clientes.eraseAddressFromSent(clientId, it) }
+                // Pedido pela metade recomeça do menu: sem o endereço ele não teria como continuar.
+                clientes.conversationsWithAddress(clientId).forEach { id ->
+                    dao.cancelPendingOutbox(id)
+                    dao.deleteConversation(id)
+                    db.menus().delete(id)
+                }
+                clientes.sentWithAddress(clientId).forEach { sent ->
+                    val clean = withoutAddress(sent.body)
+                    if (clean != sent.body) clientes.rewriteSent(sent.id, clean)
+                }
                 clientes.erasePastAddresses(clientId, now)
             }
         }

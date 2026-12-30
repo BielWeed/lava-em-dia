@@ -39,21 +39,20 @@ data class RobotStatusAttentionRow(
     suspend fun firstFutureConfirmed(clientId: String, now: Long): AppointmentEntity?
     /** Endereços de busca e entrega que já cumpriram o papel: cancelados ou com lavagem e entrega terminadas. */
     @Query(
-        "SELECT DISTINCT address FROM appointments WHERE clientId=:clientId AND address<>'' AND NOT (status='CONFIRMED' AND " +
-            "MAX(endsAtEpochMs, deliveryAtEpochMs + roundMinutes * 60000) > :now)",
-    )
-    suspend fun pastAddresses(clientId: String, now: Long): List<String>
-    @Query(
         "UPDATE appointments SET address='' WHERE clientId=:clientId AND address<>'' AND NOT (status='CONFIRMED' AND " +
             "MAX(endsAtEpochMs, deliveryAtEpochMs + roundMinutes * 60000) > :now)",
     )
     suspend fun erasePastAddresses(clientId: String, now: Long): Int
-    /** O endereço também está nos resumos já enviados que o app guarda. */
+    /** O endereço também está nos resumos que o app já enviou e guarda. */
     @Query(
-        "UPDATE outbox SET body=REPLACE(body, :address, '(endereço apagado)') WHERE state IN ('SENT','CANCELLED','FAILED') AND " +
+        "SELECT * FROM outbox WHERE state IN ('SENT','CANCELLED','FAILED') AND body LIKE '%ndereço%' AND " +
             "conversationId IN (SELECT conversationId FROM messaging_bindings WHERE clientId=:clientId)",
     )
-    suspend fun eraseAddressFromSent(clientId: String, address: String): Int
+    suspend fun sentWithAddress(clientId: String): List<OutboxEntity>
+    @Query("UPDATE outbox SET body=:body WHERE id=:id") suspend fun rewriteSent(id: String, body: String): Int
+    /** Conversas paradas no meio de um pedido com endereço. */
+    @Query("SELECT conversationId FROM conversation_sessions WHERE clientId=:clientId AND transport<>''")
+    suspend fun conversationsWithAddress(clientId: String): List<String>
     @Query("DELETE FROM clients WHERE id=:id") suspend fun deleteClient(id: String): Int
     /** As conversas do cliente, INCLUSIVE as bloqueadas (`BarberDao.bindingsForClient` esconde as bloqueadas). */
     @Query("SELECT * FROM messaging_bindings WHERE clientId=:clientId ORDER BY conversationId") suspend fun bindingsOfClientAll(clientId: String): List<MessagingBindingEntity>

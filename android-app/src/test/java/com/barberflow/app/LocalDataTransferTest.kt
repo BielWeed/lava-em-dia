@@ -845,7 +845,7 @@ class LocalDataTransferTest {
         val snapshotBefore = JSONObject(valid).getJSONObject("tables").toString()
 
         // 1) Versão mais nova do app.
-        val newer = JSONObject(valid).put("databaseVersion", 19).toString()
+        val newer = JSONObject(valid).put("databaseVersion", 20).toString()
         val newerError = runCatching { transfer.restoreJson(newer) }.exceptionOrNull() as? BackupValidationException
         assertNotNull(newerError)
         assertEquals(BackupValidationError.NEWER_APP_VERSION, newerError!!.error)

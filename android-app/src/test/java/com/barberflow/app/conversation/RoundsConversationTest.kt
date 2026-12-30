@@ -100,8 +100,10 @@ class RoundsConversationTest {
 
         has(say("quero remarcar"), "Lavagem completa, HB20 branco", "busca às 08:00")
         has(say("1"), "*Reagendar*")
-        has(say("1"), "Qual dia pode ser?", "Amanhã 17/09", "sex")
-        val again = say("2")
+        val otherDays = say("1")
+        has(otherDays, "Qual dia pode ser?", "1️⃣ sex. 18/09", "*Eu levo o carro*")
+        hasNot(otherDays, "17/09", "Amanhã")
+        val again = say("1")
         has(again, "*Novo horário:*", "sexta, 18/09/2026", "⏰ *Busca:* entre 08:00 e 09:00", "R$ 100 (lavagem R$ 70 + busca e entrega R$ 30)")
         has(say("1"), "🔄 *Agendamento reagendado*, *Marcos*!", "sexta, 18/09/2026")
         val moved = requireNotNull(db.dao().appointment(saved.id))
@@ -182,6 +184,21 @@ class RoundsConversationTest {
         has(say("Rua A, 10"), "*Busca:* entre 08:00 e 09:00", "*Entrega:* entre 12:00 e 13:00")
     }
 
+    @Test fun `gratis aparece na pergunta e no valor e o dia pode ser escrito`() = runBlocking {
+        use(one.copy(priceCents = 0))
+        has(upTo("oi", "1", "hb20 branco", "lavagem completa"), "Busca e entrega grátis.")
+        say("busca e entrega")
+        has(say("pode ser na sexta"), "endereço")
+        has(say("Rua A, 10"), "sexta, 18/09/2026", "R$ 70 (busca e entrega grátis)")
+    }
+
+    @Test fun `mudar de assunto na pergunta do endereco nao vira endereco`() = runBlocking {
+        upTo("oi", "1", "hb20 branco", "lavagem completa", "2", "1")
+        has(say("quanto fica?"), "Qual é o endereço?")
+        has(say("sim"), "Qual é o endereço?")
+        hasNot(say("cancelar"), "número?", "Endereço:")
+    }
+
     @Test fun `servico longo e semana cheia tem saida`() = runBlocking {
         val long = upTo("oi", "1", "hb20 branco", "higienizacao", "2")
         has(long, "Não temos mais busca", "*Eu levo o carro*")
@@ -250,7 +267,7 @@ class RoundsConversationTest {
         has(upTo("oi", "vocês buscam?"), "🚗 Sim! Buscamos entre 08:00 e 09:00 e entregamos entre 17:00 e 18:00", "1️⃣ *Marcar lavagem*")
         has(upTo("1", "hb20 branco", "lavagem completa", "vocês buscam e entregam"), "Qual dia pode ser?")
         has(say("voltar"), "Como o carro vem e volta?")
-        has(say("buscar"), "não", "Como o carro vem e volta?".takeLast(6))
+        has(say("buscar"), "Não consegui entender", "Como o carro vem e volta?")
         upTo("2", "1", "Rua A, 10")
         has(say("2"), "Como o carro vem e volta?")
         has(upTo("3", "1"), "*É no mesmo endereço?*", "Rua A, 10")

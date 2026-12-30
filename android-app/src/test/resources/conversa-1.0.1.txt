@@ -1,1 +1,4765 @@
-referencia ainda nao gerada
+##### PADRAO chegada=false
+=== conversa 0
+CLIENTE: oi
+ROBO: *Olá, Cliente!* Que bom ter você por aqui. 👋
+
+Como podemos ajudar?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 1
+ROBO: 🚗 *Qual é o seu carro?*
+Escreva o modelo (ex.: *HB20 branco*) ou responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+CLIENTE: hb20 branco
+ROBO: 🚗 *HB20 branco (hatch)*
+🚿 O que vamos fazer?
+
+1️⃣ Ducha — 30 min
+2️⃣ Lavagem completa — R$ 50 · 1h
+
+Responda com o *número* ou escreva o nome do serviço.
+3️⃣ Trocar o carro
+0️⃣ Menu principal
+CLIENTE: lavagem completa
+ROBO: 📅 *Qual dia fica melhor para você?*
+
+1️⃣ Hoje 16/09
+2️⃣ Amanhã 17/09
+3️⃣ sex. 18/09
+4️⃣ sáb. 19/09
+5️⃣ seg. 21/09
+6️⃣ ter. 22/09
+
+Responda com o *número* do dia.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: ⏰ *Escolha o melhor horário:*
+
+*🌅 Manhã*
+1️⃣ 09:00
+2️⃣ 10:00
+3️⃣ 11:00
+
+*☀️ Tarde*
+4️⃣ 12:00
+5️⃣ 13:00
+6️⃣ 14:00
+7️⃣ 15:00
+8️⃣ 16:00
+9️⃣ 17:00
+
+Responda com o *número* do horário.
+🔟 Voltar
+0️⃣ Menu principal
+CLIENTE: 3
+ROBO: 📋 *Confira os detalhes antes de confirmar:*
+
+🚗 *Carro:* HB20 branco (hatch)
+🚿 *Serviço:* Lavagem completa
+📅 *Dia:* quarta, 16/09/2026
+⏰ *Hora:* 11:00
+💰 *Valor:* R$ 50
+
+1️⃣ *Confirmar*
+2️⃣ *Corrigir*
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: ✅ *Horário confirmado*, *Cliente*! Te esperamos por aqui.
+
+📅 *Dia:* quarta, 16/09/2026
+⏰ *Hora:* 11:00
+🚗 *Carro:* HB20 branco
+🚿 *Serviço:* Lavagem completa
+💰 *Valor total:* R$ 50
+⏱️ *Duração:* cerca de 1 h (termina por volta de 12:00)
+💠 *Pagamento por Pix:* loja@exemplo.com
+
+Se precisar mudar, volte ao menu principal e escolha *2* para remarcar ou cancelar.
+0️⃣ Menu principal
+CLIENTE: agendamentos
+ROBO: 📅 *Seus próximos horários*
+
+1️⃣ Lavagem completa, HB20 branco, quarta, 16/09/2026 às 11:00
+
+Responda com o *número* para reagendar ou cancelar.
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Lavagem completa, HB20 branco, quarta, 16/09/2026 às 11:00*
+
+1️⃣ *Reagendar*
+2️⃣ *Cancelar*
+
+Responda com o *número*.
+3️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: 📅 *Qual dia fica melhor para você?*
+
+1️⃣ Hoje 16/09
+2️⃣ Amanhã 17/09
+3️⃣ sex. 18/09
+4️⃣ sáb. 19/09
+5️⃣ seg. 21/09
+6️⃣ ter. 22/09
+
+Responda com o *número* do dia.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 2
+ROBO: ⏰ *Escolha o melhor horário:*
+
+*🌅 Manhã*
+1️⃣ 08:00
+2️⃣ 09:00
+3️⃣ 10:00
+4️⃣ 11:00
+
+*☀️ Tarde*
+5️⃣ 12:00
+6️⃣ 13:00
+7️⃣ 14:00
+8️⃣ 15:00
+
+9️⃣ Ver mais horários
+
+Responda com o *número* do horário.
+🔟 Voltar
+0️⃣ Menu principal
+CLIENTE: 2
+ROBO: 📋 *Confira os detalhes antes de confirmar:*
+
+*Novo horário:*
+🚗 *Carro:* HB20 branco
+🚿 *Serviço:* Lavagem completa
+📅 *Dia:* quinta, 17/09/2026
+⏰ *Hora:* 09:00
+💰 *Valor:* R$ 50
+
+1️⃣ *Confirmar*
+2️⃣ *Corrigir*
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: 🔄 *Agendamento reagendado*, *Cliente*! Tudo atualizado por aqui.
+
+📅 *Novo dia:* quinta, 17/09/2026
+⏰ *Novo horário:* 09:00
+🚗 *Carro:* HB20 branco
+🚿 *Serviço:* Lavagem completa
+💰 *Valor total:* R$ 50
+⏱️ *Duração:* cerca de 1 h (termina por volta de 10:00)
+
+Esperamos você!
+0️⃣ Menu principal
+CLIENTE: agendamentos
+ROBO: 📅 *Seus próximos horários*
+
+1️⃣ Lavagem completa, HB20 branco, quinta, 17/09/2026 às 09:00
+
+Responda com o *número* para reagendar ou cancelar.
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Lavagem completa, HB20 branco, quinta, 17/09/2026 às 09:00*
+
+1️⃣ *Reagendar*
+2️⃣ *Cancelar*
+
+Responda com o *número*.
+3️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 2
+ROBO: 📋 *Confira os detalhes antes de confirmar:*
+
+Cancelar *Lavagem completa, HB20 branco, quinta, 17/09/2026 às 09:00*?
+
+1️⃣ *Confirmar cancelamento*
+2️⃣ *Voltar ao menu*
+CLIENTE: 1
+ROBO: ❌ *Agendamento cancelado*, *Cliente*. Quando quiser, podemos marcar outro horário.
+
+*Lavagem completa* (HB20 branco), quinta, 17/09/2026 às 09:00.
+
+Para marcar outro horário, volte ao menu principal.
+0️⃣ Menu principal
+=== conversa 1
+CLIENTE: bom dia
+ROBO: *Olá, Cliente!* Que bom ter você por aqui. 👋
+
+Como podemos ajudar?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 1
+ROBO: 🚗 *Qual é o seu carro?*
+Escreva o modelo (ex.: *HB20 branco*) ou responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+CLIENTE: compass
+ROBO: 🚗 *Compass (SUV)*
+🚿 O que vamos fazer?
+
+1️⃣ Ducha — 30 min
+2️⃣ Lavagem completa — R$ 70 · 1h20
+
+Responda com o *número* ou escreva o nome do serviço.
+3️⃣ Trocar o carro
+0️⃣ Menu principal
+CLIENTE: 2
+ROBO: 📅 *Qual dia fica melhor para você?*
+
+1️⃣ Hoje 16/09
+2️⃣ Amanhã 17/09
+3️⃣ sex. 18/09
+4️⃣ sáb. 19/09
+5️⃣ seg. 21/09
+6️⃣ ter. 22/09
+
+Responda com o *número* do dia.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 2
+ROBO: ⏰ *Escolha o melhor horário:*
+
+*🌅 Manhã*
+1️⃣ 08:00
+2️⃣ 09:20
+3️⃣ 10:40
+
+*☀️ Tarde*
+4️⃣ 12:00
+5️⃣ 13:20
+6️⃣ 14:40
+7️⃣ 16:00
+
+Responda com o *número* do horário.
+8️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: voltar
+ROBO: 📅 *Qual dia fica melhor para você?*
+
+1️⃣ Hoje 16/09
+2️⃣ Amanhã 17/09
+3️⃣ sex. 18/09
+4️⃣ sáb. 19/09
+5️⃣ seg. 21/09
+6️⃣ ter. 22/09
+
+Responda com o *número* do dia.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: ⏰ *Escolha o melhor horário:*
+
+*🌅 Manhã*
+1️⃣ 09:20
+2️⃣ 10:40
+
+*☀️ Tarde*
+3️⃣ 12:00
+4️⃣ 13:20
+5️⃣ 14:40
+6️⃣ 16:00
+
+Responda com o *número* do horário.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: 📋 *Confira os detalhes antes de confirmar:*
+
+🚗 *Carro:* Compass (SUV)
+🚿 *Serviço:* Lavagem completa
+📅 *Dia:* quarta, 16/09/2026
+⏰ *Hora:* 09:20
+💰 *Valor:* R$ 70
+
+1️⃣ *Confirmar*
+2️⃣ *Corrigir*
+0️⃣ Menu principal
+CLIENTE: 2
+ROBO: ⏰ *Escolha o melhor horário:*
+
+*🌅 Manhã*
+1️⃣ 09:20
+2️⃣ 10:40
+
+*☀️ Tarde*
+3️⃣ 12:00
+4️⃣ 13:20
+5️⃣ 14:40
+6️⃣ 16:00
+
+Responda com o *número* do horário.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: voltar
+ROBO: 📅 *Qual dia fica melhor para você?*
+
+1️⃣ Hoje 16/09
+2️⃣ Amanhã 17/09
+3️⃣ sex. 18/09
+4️⃣ sáb. 19/09
+5️⃣ seg. 21/09
+6️⃣ ter. 22/09
+
+Responda com o *número* do dia.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 3
+ROBO: ⏰ *Escolha o melhor horário:*
+
+*🌅 Manhã*
+1️⃣ 08:00
+2️⃣ 09:20
+3️⃣ 10:40
+
+*☀️ Tarde*
+4️⃣ 12:00
+5️⃣ 13:20
+6️⃣ 14:40
+7️⃣ 16:00
+
+Responda com o *número* do horário.
+8️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 2
+ROBO: 📋 *Confira os detalhes antes de confirmar:*
+
+🚗 *Carro:* Compass (SUV)
+🚿 *Serviço:* Lavagem completa
+📅 *Dia:* sexta, 18/09/2026
+⏰ *Hora:* 09:20
+💰 *Valor:* R$ 70
+
+1️⃣ *Confirmar*
+2️⃣ *Corrigir*
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: ✅ *Horário confirmado*, *Cliente*! Te esperamos por aqui.
+
+📅 *Dia:* sexta, 18/09/2026
+⏰ *Hora:* 09:20
+🚗 *Carro:* Compass
+🚿 *Serviço:* Lavagem completa
+💰 *Valor total:* R$ 70
+⏱️ *Duração:* cerca de 1 h 20 min (termina por volta de 10:40)
+💠 *Pagamento por Pix:* loja@exemplo.com
+
+Se precisar mudar, volte ao menu principal e escolha *2* para remarcar ou cancelar.
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Tudo certo por aqui!* Para marcar, remarcar ou cancelar um horário, volte ao menu principal.
+
+0️⃣ Menu principal
+CLIENTE: obrigado
+ROBO: Por nada!
+0️⃣ Menu principal
+MARCADO: 2026-09-18T09:20-03:00[America/Sao_Paulo] vaga-1 CONFIRMED 7000 Compass
+=== conversa 2
+CLIENTE: oi
+ROBO: *Olá, Cliente!* Que bom ter você por aqui. 👋
+
+Como podemos ajudar?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: vocês buscam?
+ROBO: *Não consegui entender sua escolha.* Vamos tentar de novo?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: tem leva e traz?
+ROBO: *Não consegui entender sua escolha.* Vamos tentar de novo?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: busca e entrega
+ROBO: *Não consegui entender sua escolha.* Vamos tentar de novo?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 1
+ROBO: 🚗 *Qual é o seu carro?*
+Escreva o modelo (ex.: *HB20 branco*) ou responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+CLIENTE: moto
+ROBO: 🚗 *Moto*
+🚿 O que vamos fazer?
+
+1️⃣ Ducha — 30 min
+2️⃣ Lavagem completa — R$ 90 · 1h40
+
+Responda com o *número* ou escreva o nome do serviço.
+3️⃣ Trocar o carro
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: 📅 *Qual dia fica melhor para você?*
+
+1️⃣ Hoje 16/09
+2️⃣ Amanhã 17/09
+3️⃣ sex. 18/09
+4️⃣ sáb. 19/09
+5️⃣ seg. 21/09
+6️⃣ ter. 22/09
+
+Responda com o *número* do dia.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: vocês buscam
+ROBO: *Não consegui entender sua escolha.* Vamos tentar de novo?
+
+1️⃣ Hoje 16/09
+2️⃣ Amanhã 17/09
+3️⃣ sex. 18/09
+4️⃣ sáb. 19/09
+5️⃣ seg. 21/09
+6️⃣ ter. 22/09
+
+Responda com o *número* do dia.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: ⏰ *Escolha o melhor horário:*
+
+*🌅 Manhã*
+1️⃣ 08:30
+2️⃣ 09:00
+3️⃣ 09:30
+4️⃣ 10:00
+5️⃣ 10:30
+6️⃣ 11:00
+7️⃣ 11:30
+
+*☀️ Tarde*
+8️⃣ 12:00
+
+9️⃣ Ver mais horários
+
+Responda com o *número* do horário.
+🔟 Voltar
+0️⃣ Menu principal
+CLIENTE: sim
+ROBO: *Não consegui entender sua escolha.* Vamos tentar de novo?
+
+*🌅 Manhã*
+1️⃣ 08:30
+2️⃣ 09:00
+3️⃣ 09:30
+4️⃣ 10:00
+5️⃣ 10:30
+6️⃣ 11:00
+7️⃣ 11:30
+
+*☀️ Tarde*
+8️⃣ 12:00
+
+9️⃣ Ver mais horários
+
+Responda com o *número* do horário.
+🔟 Voltar
+0️⃣ Menu principal
+CLIENTE: 2
+ROBO: 📋 *Confira os detalhes antes de confirmar:*
+
+🚗 *Carro:* Moto
+🚿 *Serviço:* Ducha
+📅 *Dia:* quarta, 16/09/2026
+⏰ *Hora:* 09:00
+
+1️⃣ *Confirmar*
+2️⃣ *Corrigir*
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: ✅ *Horário confirmado*, *Cliente*! Te esperamos por aqui.
+
+📅 *Dia:* quarta, 16/09/2026
+⏰ *Hora:* 09:00
+🚗 *Carro:* Moto
+🚿 *Serviço:* Ducha
+⏱️ *Duração:* cerca de 30 min (termina por volta de 09:30)
+💠 *Pagamento por Pix:* loja@exemplo.com
+
+Se precisar mudar, volte ao menu principal e escolha *2* para remarcar ou cancelar.
+0️⃣ Menu principal
+CLIENTE: sim
+ROBO: *Tudo certo por aqui!* Para marcar, remarcar ou cancelar um horário, volte ao menu principal.
+
+0️⃣ Menu principal
+MARCADO: 2026-09-16T09:00-03:00[America/Sao_Paulo] vaga-1 CONFIRMED 0 Moto
+=== conversa 3
+CLIENTE: oi
+ROBO: *Olá, Cliente!* Que bom ter você por aqui. 👋
+
+Como podemos ajudar?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 1
+ROBO: 🚗 *Qual é o seu carro?*
+Escreva o modelo (ex.: *HB20 branco*) ou responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+CLIENTE: 4
+ROBO: 🚗 *Caminhonete*
+🚿 O que vamos fazer?
+
+1️⃣ Ducha — 30 min
+2️⃣ Lavagem completa — R$ 80 · 1h30
+
+Responda com o *número* ou escreva o nome do serviço.
+3️⃣ Trocar o carro
+0️⃣ Menu principal
+CLIENTE: voltar
+ROBO: 🚗 *Qual é o seu carro?*
+Escreva o modelo (ex.: *HB20 branco*) ou responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: 🚗 *Hatch*
+🚿 O que vamos fazer?
+
+1️⃣ Ducha — 30 min
+2️⃣ Lavagem completa — R$ 50 · 1h
+
+Responda com o *número* ou escreva o nome do serviço.
+3️⃣ Trocar o carro
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: 📅 *Qual dia fica melhor para você?*
+
+1️⃣ Hoje 16/09
+2️⃣ Amanhã 17/09
+3️⃣ sex. 18/09
+4️⃣ sáb. 19/09
+5️⃣ seg. 21/09
+6️⃣ ter. 22/09
+
+Responda com o *número* do dia.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 99
+ROBO: *Não consegui entender sua escolha.* Vamos tentar de novo?
+
+1️⃣ Hoje 16/09
+2️⃣ Amanhã 17/09
+3️⃣ sex. 18/09
+4️⃣ sáb. 19/09
+5️⃣ seg. 21/09
+6️⃣ ter. 22/09
+
+Responda com o *número* do dia.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: abc
+ROBO: *Não consegui entender sua escolha.* Vamos tentar de novo?
+
+1️⃣ Hoje 16/09
+2️⃣ Amanhã 17/09
+3️⃣ sex. 18/09
+4️⃣ sáb. 19/09
+5️⃣ seg. 21/09
+6️⃣ ter. 22/09
+
+Responda com o *número* do dia.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: ⏰ *Escolha o melhor horário:*
+
+*🌅 Manhã*
+1️⃣ 08:30
+2️⃣ 09:30
+3️⃣ 10:00
+4️⃣ 10:30
+5️⃣ 11:00
+6️⃣ 11:30
+
+*☀️ Tarde*
+7️⃣ 12:00
+8️⃣ 12:30
+
+9️⃣ Ver mais horários
+
+Responda com o *número* do horário.
+🔟 Voltar
+0️⃣ Menu principal
+CLIENTE: 77
+ROBO: *Não consegui entender sua escolha.* Vamos tentar de novo?
+
+*🌅 Manhã*
+1️⃣ 08:30
+2️⃣ 09:30
+3️⃣ 10:00
+4️⃣ 10:30
+5️⃣ 11:00
+6️⃣ 11:30
+
+*☀️ Tarde*
+7️⃣ 12:00
+8️⃣ 12:30
+
+9️⃣ Ver mais horários
+
+Responda com o *número* do horário.
+🔟 Voltar
+0️⃣ Menu principal
+CLIENTE: xyz
+ROBO: *Não consegui entender sua escolha.* Vamos tentar de novo?
+
+*🌅 Manhã*
+1️⃣ 08:30
+2️⃣ 09:30
+3️⃣ 10:00
+4️⃣ 10:30
+5️⃣ 11:00
+6️⃣ 11:30
+
+*☀️ Tarde*
+7️⃣ 12:00
+8️⃣ 12:30
+
+9️⃣ Ver mais horários
+
+Responda com o *número* do horário.
+🔟 Voltar
+0️⃣ Menu principal
+CLIENTE: zzz
+ROBO: *Não consegui entender sua escolha.* Vamos tentar de novo?
+
+*🌅 Manhã*
+1️⃣ 08:30
+2️⃣ 09:30
+3️⃣ 10:00
+4️⃣ 10:30
+5️⃣ 11:00
+6️⃣ 11:30
+
+*☀️ Tarde*
+7️⃣ 12:00
+8️⃣ 12:30
+
+9️⃣ Ver mais horários
+
+Responda com o *número* do horário.
+🔟 Voltar
+0️⃣ Menu principal
+=== conversa 4
+CLIENTE: quero lavar meu hb20 amanhã às 10
+ROBO: *Olá, Cliente!* Que bom ter você por aqui. 👋
+
+Como podemos ajudar?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 1
+ROBO: 🚗 *Qual é o seu carro?*
+Escreva o modelo (ex.: *HB20 branco*) ou responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: 🚗 *Hatch*
+🚿 O que vamos fazer?
+
+1️⃣ Ducha — 30 min
+2️⃣ Lavagem completa — R$ 50 · 1h
+
+Responda com o *número* ou escreva o nome do serviço.
+3️⃣ Trocar o carro
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: 📅 *Qual dia fica melhor para você?*
+
+1️⃣ Hoje 16/09
+2️⃣ Amanhã 17/09
+3️⃣ sex. 18/09
+4️⃣ sáb. 19/09
+5️⃣ seg. 21/09
+6️⃣ ter. 22/09
+
+Responda com o *número* do dia.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: ⏰ *Escolha o melhor horário:*
+
+*🌅 Manhã*
+1️⃣ 08:30
+2️⃣ 09:30
+3️⃣ 10:00
+4️⃣ 10:30
+5️⃣ 11:00
+6️⃣ 11:30
+
+*☀️ Tarde*
+7️⃣ 12:00
+8️⃣ 12:30
+
+9️⃣ Ver mais horários
+
+Responda com o *número* do horário.
+🔟 Voltar
+0️⃣ Menu principal
+=== conversa 5
+CLIENTE: oi
+ROBO: *Olá, Cliente!* Que bom ter você por aqui. 👋
+
+Como podemos ajudar?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 2
+ROBO: Você ainda não tem próximos horários marcados.
+
+1️⃣ *Marcar lavagem*
+0️⃣ Menu principal
+CLIENTE: 3
+ROBO: *Olá, Cliente!* Que bom ter você por aqui. 👋
+
+Como podemos ajudar?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+=== conversa 6
+CLIENTE: oi
+ROBO: *Olá, Cliente!* Que bom ter você por aqui. 👋
+
+Como podemos ajudar?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 1
+ROBO: 🚗 *Qual é o seu carro?*
+Escreva o modelo (ex.: *HB20 branco*) ou responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+CLIENTE: gol
+ROBO: 🚗 *Gol (hatch)*
+🚿 O que vamos fazer?
+
+1️⃣ Ducha — 30 min
+2️⃣ Lavagem completa — R$ 50 · 1h
+
+Responda com o *número* ou escreva o nome do serviço.
+3️⃣ Trocar o carro
+0️⃣ Menu principal
+CLIENTE: lavagem completa
+ROBO: 📅 *Qual dia fica melhor para você?*
+
+1️⃣ Hoje 16/09
+2️⃣ Amanhã 17/09
+3️⃣ sex. 18/09
+4️⃣ sáb. 19/09
+5️⃣ seg. 21/09
+6️⃣ ter. 22/09
+
+Responda com o *número* do dia.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: Rua das Flores, 123
+ROBO: *Não consegui entender sua escolha.* Vamos tentar de novo?
+
+1️⃣ Hoje 16/09
+2️⃣ Amanhã 17/09
+3️⃣ sex. 18/09
+4️⃣ sáb. 19/09
+5️⃣ seg. 21/09
+6️⃣ ter. 22/09
+
+Responda com o *número* do dia.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: ⏰ *Escolha o melhor horário:*
+
+*🌅 Manhã*
+1️⃣ 10:00
+2️⃣ 11:00
+
+*☀️ Tarde*
+3️⃣ 12:00
+4️⃣ 13:00
+5️⃣ 14:00
+6️⃣ 15:00
+7️⃣ 16:00
+8️⃣ 17:00
+
+Responda com o *número* do horário.
+9️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: menu
+ROBO: *Olá, Cliente!* Que bom ter você por aqui. 👋
+
+Como podemos ajudar?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 0
+ROBO: *Olá, Cliente!* Que bom ter você por aqui. 👋
+
+Como podemos ajudar?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 1
+ROBO: 🚗 *Qual é o seu carro?*
+Escreva o modelo (ex.: *HB20 branco*) ou responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+CLIENTE: voltar
+ROBO: *Olá, Cliente!* Que bom ter você por aqui. 👋
+
+Como podemos ajudar?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: voltar
+ROBO: *Olá, Cliente!* Que bom ter você por aqui. 👋
+
+Como podemos ajudar?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+=== conversa 7
+CLIENTE: oi
+ROBO: *Olá, Cliente!* Que bom ter você por aqui. 👋
+
+Como podemos ajudar?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 1
+ROBO: 🚗 *Qual é o seu carro?*
+Escreva o modelo (ex.: *HB20 branco*) ou responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+CLIENTE: s10
+ROBO: 🚗 *S10 (caminhonete)*
+🚿 O que vamos fazer?
+
+1️⃣ Ducha — 30 min
+2️⃣ Lavagem completa — R$ 80 · 1h30
+
+Responda com o *número* ou escreva o nome do serviço.
+3️⃣ Trocar o carro
+0️⃣ Menu principal
+CLIENTE: lavagem
+ROBO: Você quis dizer *Lavagem completa*?
+
+1️⃣ Sim
+2️⃣ Ver todos os serviços
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: 📅 *Qual dia fica melhor para você?*
+
+1️⃣ Hoje 16/09
+2️⃣ Amanhã 17/09
+3️⃣ sex. 18/09
+4️⃣ sáb. 19/09
+5️⃣ seg. 21/09
+6️⃣ ter. 22/09
+
+Responda com o *número* do dia.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: ⏰ *Escolha o melhor horário:*
+
+*🌅 Manhã*
+1️⃣ 09:30
+2️⃣ 11:00
+
+*☀️ Tarde*
+3️⃣ 12:30
+4️⃣ 14:00
+5️⃣ 15:30
+
+Responda com o *número* do horário.
+6️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 2
+ROBO: 📋 *Confira os detalhes antes de confirmar:*
+
+🚗 *Carro:* S10 (caminhonete)
+🚿 *Serviço:* Lavagem completa
+📅 *Dia:* quarta, 16/09/2026
+⏰ *Hora:* 11:00
+💰 *Valor:* R$ 80
+
+1️⃣ *Confirmar*
+2️⃣ *Corrigir*
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: ✅ *Horário confirmado*, *Cliente*! Te esperamos por aqui.
+
+📅 *Dia:* quarta, 16/09/2026
+⏰ *Hora:* 11:00
+🚗 *Carro:* S10
+🚿 *Serviço:* Lavagem completa
+💰 *Valor total:* R$ 80
+⏱️ *Duração:* cerca de 1 h 30 min (termina por volta de 12:30)
+💠 *Pagamento por Pix:* loja@exemplo.com
+
+Se precisar mudar, volte ao menu principal e escolha *2* para remarcar ou cancelar.
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Tudo certo por aqui!* Para marcar, remarcar ou cancelar um horário, volte ao menu principal.
+
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Tudo certo por aqui!* Para marcar, remarcar ou cancelar um horário, volte ao menu principal.
+
+0️⃣ Menu principal
+CLIENTE: quero cancelar
+ROBO: 📅 *Seus próximos horários*
+
+1️⃣ Lavagem completa, S10, quarta, 16/09/2026 às 11:00
+
+Responda com o *número* para reagendar ou cancelar.
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Lavagem completa, S10, quarta, 16/09/2026 às 11:00*
+
+1️⃣ *Reagendar*
+2️⃣ *Cancelar*
+
+Responda com o *número*.
+3️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 2
+ROBO: 📋 *Confira os detalhes antes de confirmar:*
+
+Cancelar *Lavagem completa, S10, quarta, 16/09/2026 às 11:00*?
+
+1️⃣ *Confirmar cancelamento*
+2️⃣ *Voltar ao menu*
+CLIENTE: 1
+ROBO: ❌ *Agendamento cancelado*, *Cliente*. Quando quiser, podemos marcar outro horário.
+
+*Lavagem completa* (S10), quarta, 16/09/2026 às 11:00.
+
+Para marcar outro horário, volte ao menu principal.
+0️⃣ Menu principal
+##### FORMAL chegada=false
+=== conversa 0
+CLIENTE: oi
+ROBO: *Olá, Cliente.* Que bom ter você no nosso lava-jato.
+
+Como podemos ajudar?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 1
+ROBO: *Qual é o seu carro?*
+Escreva o modelo (ex.: *HB20 branco*) ou responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+CLIENTE: hb20 branco
+ROBO: *HB20 branco (hatch)*. O que vamos fazer?
+
+1️⃣ Ducha — 30 min
+2️⃣ Lavagem completa — R$ 50 · 1h
+
+Responda com o *número* ou escreva o nome do serviço.
+3️⃣ Trocar o carro
+0️⃣ Menu principal
+CLIENTE: lavagem completa
+ROBO: *Qual data lhe seria mais conveniente?*
+
+1️⃣ Hoje 16/09
+2️⃣ Amanhã 17/09
+3️⃣ sex. 18/09
+4️⃣ sáb. 19/09
+5️⃣ seg. 21/09
+6️⃣ ter. 22/09
+
+Responda com o *número* do dia.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Qual horário você prefere?*
+
+*Manhã*
+1️⃣ 09:00
+2️⃣ 10:00
+3️⃣ 11:00
+
+*Tarde*
+4️⃣ 12:00
+5️⃣ 13:00
+6️⃣ 14:00
+7️⃣ 15:00
+8️⃣ 16:00
+9️⃣ 17:00
+
+Responda com o *número* do horário.
+🔟 Voltar
+0️⃣ Menu principal
+CLIENTE: 3
+ROBO: *Por favor, confirme os dados abaixo:*
+
+*Carro:* HB20 branco (hatch)
+*Serviço:* Lavagem completa
+*Dia:* quarta, 16/09/2026
+*Hora:* 11:00
+*Valor:* R$ 50
+
+1️⃣ *Confirmar*
+2️⃣ *Corrigir*
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Horário confirmado, Cliente.* Agradecemos a preferência e aguardamos sua visita.
+
+*Dia:* quarta, 16/09/2026
+*Hora:* 11:00
+*Carro:* HB20 branco
+*Serviço:* Lavagem completa
+*Valor total:* R$ 50
+*Duração:* cerca de 1 h (termina por volta de 12:00)
+*Pagamento por Pix:* loja@exemplo.com
+
+Caso precise alterar, volte ao menu principal e escolha *2* para remarcar ou cancelar.
+0️⃣ Menu principal
+CLIENTE: agendamentos
+ROBO: *Seus próximos horários:*
+
+1️⃣ Lavagem completa, HB20 branco, quarta, 16/09/2026 às 11:00
+
+Responda com o *número* para reagendar ou cancelar.
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Lavagem completa, HB20 branco, quarta, 16/09/2026 às 11:00*
+
+1️⃣ *Reagendar*
+2️⃣ *Cancelar*
+
+Responda com o *número*.
+3️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Qual data lhe seria mais conveniente?*
+
+1️⃣ Hoje 16/09
+2️⃣ Amanhã 17/09
+3️⃣ sex. 18/09
+4️⃣ sáb. 19/09
+5️⃣ seg. 21/09
+6️⃣ ter. 22/09
+
+Responda com o *número* do dia.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 2
+ROBO: *Qual horário você prefere?*
+
+*Manhã*
+1️⃣ 08:00
+2️⃣ 09:00
+3️⃣ 10:00
+4️⃣ 11:00
+
+*Tarde*
+5️⃣ 12:00
+6️⃣ 13:00
+7️⃣ 14:00
+8️⃣ 15:00
+
+9️⃣ Ver mais horários
+
+Responda com o *número* do horário.
+🔟 Voltar
+0️⃣ Menu principal
+CLIENTE: 2
+ROBO: *Por favor, confirme os dados abaixo:*
+
+*Novo horário:*
+*Carro:* HB20 branco
+*Serviço:* Lavagem completa
+*Dia:* quinta, 17/09/2026
+*Hora:* 09:00
+*Valor:* R$ 50
+
+1️⃣ *Confirmar*
+2️⃣ *Corrigir*
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Agendamento atualizado com sucesso, Cliente.*
+
+*Novo dia:* quinta, 17/09/2026
+*Novo horário:* 09:00
+*Carro:* HB20 branco
+*Serviço:* Lavagem completa
+*Valor total:* R$ 50
+*Duração:* cerca de 1 h (termina por volta de 10:00)
+
+Aguardamos sua visita.
+0️⃣ Menu principal
+CLIENTE: agendamentos
+ROBO: *Seus próximos horários:*
+
+1️⃣ Lavagem completa, HB20 branco, quinta, 17/09/2026 às 09:00
+
+Responda com o *número* para reagendar ou cancelar.
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Lavagem completa, HB20 branco, quinta, 17/09/2026 às 09:00*
+
+1️⃣ *Reagendar*
+2️⃣ *Cancelar*
+
+Responda com o *número*.
+3️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 2
+ROBO: *Por favor, confirme os dados abaixo:*
+
+Cancelar *Lavagem completa, HB20 branco, quinta, 17/09/2026 às 09:00*?
+
+1️⃣ *Confirmar cancelamento*
+2️⃣ *Voltar ao menu*
+CLIENTE: 1
+ROBO: *Agendamento cancelado, Cliente.* Será um prazer atender você em outra ocasião.
+
+*Lavagem completa* (HB20 branco), quinta, 17/09/2026 às 09:00.
+
+Para marcar outro horário, volte ao menu principal.
+0️⃣ Menu principal
+=== conversa 1
+CLIENTE: bom dia
+ROBO: *Olá, Cliente.* Que bom ter você no nosso lava-jato.
+
+Como podemos ajudar?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 1
+ROBO: *Qual é o seu carro?*
+Escreva o modelo (ex.: *HB20 branco*) ou responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+CLIENTE: compass
+ROBO: *Compass (SUV)*. O que vamos fazer?
+
+1️⃣ Ducha — 30 min
+2️⃣ Lavagem completa — R$ 70 · 1h20
+
+Responda com o *número* ou escreva o nome do serviço.
+3️⃣ Trocar o carro
+0️⃣ Menu principal
+CLIENTE: 2
+ROBO: *Qual data lhe seria mais conveniente?*
+
+1️⃣ Hoje 16/09
+2️⃣ Amanhã 17/09
+3️⃣ sex. 18/09
+4️⃣ sáb. 19/09
+5️⃣ seg. 21/09
+6️⃣ ter. 22/09
+
+Responda com o *número* do dia.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 2
+ROBO: *Qual horário você prefere?*
+
+*Manhã*
+1️⃣ 08:00
+2️⃣ 09:20
+3️⃣ 10:40
+
+*Tarde*
+4️⃣ 12:00
+5️⃣ 13:20
+6️⃣ 14:40
+7️⃣ 16:00
+
+Responda com o *número* do horário.
+8️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: voltar
+ROBO: *Qual data lhe seria mais conveniente?*
+
+1️⃣ Hoje 16/09
+2️⃣ Amanhã 17/09
+3️⃣ sex. 18/09
+4️⃣ sáb. 19/09
+5️⃣ seg. 21/09
+6️⃣ ter. 22/09
+
+Responda com o *número* do dia.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Qual horário você prefere?*
+
+*Manhã*
+1️⃣ 09:20
+2️⃣ 10:40
+
+*Tarde*
+3️⃣ 12:00
+4️⃣ 13:20
+5️⃣ 14:40
+6️⃣ 16:00
+
+Responda com o *número* do horário.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Por favor, confirme os dados abaixo:*
+
+*Carro:* Compass (SUV)
+*Serviço:* Lavagem completa
+*Dia:* quarta, 16/09/2026
+*Hora:* 09:20
+*Valor:* R$ 70
+
+1️⃣ *Confirmar*
+2️⃣ *Corrigir*
+0️⃣ Menu principal
+CLIENTE: 2
+ROBO: *Qual horário você prefere?*
+
+*Manhã*
+1️⃣ 09:20
+2️⃣ 10:40
+
+*Tarde*
+3️⃣ 12:00
+4️⃣ 13:20
+5️⃣ 14:40
+6️⃣ 16:00
+
+Responda com o *número* do horário.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: voltar
+ROBO: *Qual data lhe seria mais conveniente?*
+
+1️⃣ Hoje 16/09
+2️⃣ Amanhã 17/09
+3️⃣ sex. 18/09
+4️⃣ sáb. 19/09
+5️⃣ seg. 21/09
+6️⃣ ter. 22/09
+
+Responda com o *número* do dia.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 3
+ROBO: *Qual horário você prefere?*
+
+*Manhã*
+1️⃣ 08:00
+2️⃣ 09:20
+3️⃣ 10:40
+
+*Tarde*
+4️⃣ 12:00
+5️⃣ 13:20
+6️⃣ 14:40
+7️⃣ 16:00
+
+Responda com o *número* do horário.
+8️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 2
+ROBO: *Por favor, confirme os dados abaixo:*
+
+*Carro:* Compass (SUV)
+*Serviço:* Lavagem completa
+*Dia:* sexta, 18/09/2026
+*Hora:* 09:20
+*Valor:* R$ 70
+
+1️⃣ *Confirmar*
+2️⃣ *Corrigir*
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Horário confirmado, Cliente.* Agradecemos a preferência e aguardamos sua visita.
+
+*Dia:* sexta, 18/09/2026
+*Hora:* 09:20
+*Carro:* Compass
+*Serviço:* Lavagem completa
+*Valor total:* R$ 70
+*Duração:* cerca de 1 h 20 min (termina por volta de 10:40)
+*Pagamento por Pix:* loja@exemplo.com
+
+Caso precise alterar, volte ao menu principal e escolha *2* para remarcar ou cancelar.
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Tudo certo.* Para agendar, reagendar ou cancelar um horário, volte ao menu principal.
+
+0️⃣ Menu principal
+CLIENTE: obrigado
+ROBO: Por nada!
+0️⃣ Menu principal
+MARCADO: 2026-09-18T09:20-03:00[America/Sao_Paulo] vaga-1 CONFIRMED 7000 Compass
+=== conversa 2
+CLIENTE: oi
+ROBO: *Olá, Cliente.* Que bom ter você no nosso lava-jato.
+
+Como podemos ajudar?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: vocês buscam?
+ROBO: *Não foi possível compreender sua resposta.* Podemos tentar novamente?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: tem leva e traz?
+ROBO: *Não foi possível compreender sua resposta.* Podemos tentar novamente?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: busca e entrega
+ROBO: *Não foi possível compreender sua resposta.* Podemos tentar novamente?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 1
+ROBO: *Qual é o seu carro?*
+Escreva o modelo (ex.: *HB20 branco*) ou responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+CLIENTE: moto
+ROBO: *Moto*. O que vamos fazer?
+
+1️⃣ Ducha — 30 min
+2️⃣ Lavagem completa — R$ 90 · 1h40
+
+Responda com o *número* ou escreva o nome do serviço.
+3️⃣ Trocar o carro
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Qual data lhe seria mais conveniente?*
+
+1️⃣ Hoje 16/09
+2️⃣ Amanhã 17/09
+3️⃣ sex. 18/09
+4️⃣ sáb. 19/09
+5️⃣ seg. 21/09
+6️⃣ ter. 22/09
+
+Responda com o *número* do dia.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: vocês buscam
+ROBO: *Não foi possível compreender sua resposta.* Podemos tentar novamente?
+
+1️⃣ Hoje 16/09
+2️⃣ Amanhã 17/09
+3️⃣ sex. 18/09
+4️⃣ sáb. 19/09
+5️⃣ seg. 21/09
+6️⃣ ter. 22/09
+
+Responda com o *número* do dia.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Qual horário você prefere?*
+
+*Manhã*
+1️⃣ 08:30
+2️⃣ 09:00
+3️⃣ 09:30
+4️⃣ 10:00
+5️⃣ 10:30
+6️⃣ 11:00
+7️⃣ 11:30
+
+*Tarde*
+8️⃣ 12:00
+
+9️⃣ Ver mais horários
+
+Responda com o *número* do horário.
+🔟 Voltar
+0️⃣ Menu principal
+CLIENTE: sim
+ROBO: *Não foi possível compreender sua resposta.* Podemos tentar novamente?
+
+*Manhã*
+1️⃣ 08:30
+2️⃣ 09:00
+3️⃣ 09:30
+4️⃣ 10:00
+5️⃣ 10:30
+6️⃣ 11:00
+7️⃣ 11:30
+
+*Tarde*
+8️⃣ 12:00
+
+9️⃣ Ver mais horários
+
+Responda com o *número* do horário.
+🔟 Voltar
+0️⃣ Menu principal
+CLIENTE: 2
+ROBO: *Por favor, confirme os dados abaixo:*
+
+*Carro:* Moto
+*Serviço:* Ducha
+*Dia:* quarta, 16/09/2026
+*Hora:* 09:00
+
+1️⃣ *Confirmar*
+2️⃣ *Corrigir*
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Horário confirmado, Cliente.* Agradecemos a preferência e aguardamos sua visita.
+
+*Dia:* quarta, 16/09/2026
+*Hora:* 09:00
+*Carro:* Moto
+*Serviço:* Ducha
+*Duração:* cerca de 30 min (termina por volta de 09:30)
+*Pagamento por Pix:* loja@exemplo.com
+
+Caso precise alterar, volte ao menu principal e escolha *2* para remarcar ou cancelar.
+0️⃣ Menu principal
+CLIENTE: sim
+ROBO: *Tudo certo.* Para agendar, reagendar ou cancelar um horário, volte ao menu principal.
+
+0️⃣ Menu principal
+MARCADO: 2026-09-16T09:00-03:00[America/Sao_Paulo] vaga-1 CONFIRMED 0 Moto
+=== conversa 3
+CLIENTE: oi
+ROBO: *Olá, Cliente.* Que bom ter você no nosso lava-jato.
+
+Como podemos ajudar?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 1
+ROBO: *Qual é o seu carro?*
+Escreva o modelo (ex.: *HB20 branco*) ou responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+CLIENTE: 4
+ROBO: *Caminhonete*. O que vamos fazer?
+
+1️⃣ Ducha — 30 min
+2️⃣ Lavagem completa — R$ 80 · 1h30
+
+Responda com o *número* ou escreva o nome do serviço.
+3️⃣ Trocar o carro
+0️⃣ Menu principal
+CLIENTE: voltar
+ROBO: *Qual é o seu carro?*
+Escreva o modelo (ex.: *HB20 branco*) ou responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Hatch*. O que vamos fazer?
+
+1️⃣ Ducha — 30 min
+2️⃣ Lavagem completa — R$ 50 · 1h
+
+Responda com o *número* ou escreva o nome do serviço.
+3️⃣ Trocar o carro
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Qual data lhe seria mais conveniente?*
+
+1️⃣ Hoje 16/09
+2️⃣ Amanhã 17/09
+3️⃣ sex. 18/09
+4️⃣ sáb. 19/09
+5️⃣ seg. 21/09
+6️⃣ ter. 22/09
+
+Responda com o *número* do dia.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 99
+ROBO: *Não foi possível compreender sua resposta.* Podemos tentar novamente?
+
+1️⃣ Hoje 16/09
+2️⃣ Amanhã 17/09
+3️⃣ sex. 18/09
+4️⃣ sáb. 19/09
+5️⃣ seg. 21/09
+6️⃣ ter. 22/09
+
+Responda com o *número* do dia.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: abc
+ROBO: *Não foi possível compreender sua resposta.* Podemos tentar novamente?
+
+1️⃣ Hoje 16/09
+2️⃣ Amanhã 17/09
+3️⃣ sex. 18/09
+4️⃣ sáb. 19/09
+5️⃣ seg. 21/09
+6️⃣ ter. 22/09
+
+Responda com o *número* do dia.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Qual horário você prefere?*
+
+*Manhã*
+1️⃣ 08:30
+2️⃣ 09:30
+3️⃣ 10:00
+4️⃣ 10:30
+5️⃣ 11:00
+6️⃣ 11:30
+
+*Tarde*
+7️⃣ 12:00
+8️⃣ 12:30
+
+9️⃣ Ver mais horários
+
+Responda com o *número* do horário.
+🔟 Voltar
+0️⃣ Menu principal
+CLIENTE: 77
+ROBO: *Não foi possível compreender sua resposta.* Podemos tentar novamente?
+
+*Manhã*
+1️⃣ 08:30
+2️⃣ 09:30
+3️⃣ 10:00
+4️⃣ 10:30
+5️⃣ 11:00
+6️⃣ 11:30
+
+*Tarde*
+7️⃣ 12:00
+8️⃣ 12:30
+
+9️⃣ Ver mais horários
+
+Responda com o *número* do horário.
+🔟 Voltar
+0️⃣ Menu principal
+CLIENTE: xyz
+ROBO: *Não foi possível compreender sua resposta.* Podemos tentar novamente?
+
+*Manhã*
+1️⃣ 08:30
+2️⃣ 09:30
+3️⃣ 10:00
+4️⃣ 10:30
+5️⃣ 11:00
+6️⃣ 11:30
+
+*Tarde*
+7️⃣ 12:00
+8️⃣ 12:30
+
+9️⃣ Ver mais horários
+
+Responda com o *número* do horário.
+🔟 Voltar
+0️⃣ Menu principal
+CLIENTE: zzz
+ROBO: *Não foi possível compreender sua resposta.* Podemos tentar novamente?
+
+*Manhã*
+1️⃣ 08:30
+2️⃣ 09:30
+3️⃣ 10:00
+4️⃣ 10:30
+5️⃣ 11:00
+6️⃣ 11:30
+
+*Tarde*
+7️⃣ 12:00
+8️⃣ 12:30
+
+9️⃣ Ver mais horários
+
+Responda com o *número* do horário.
+🔟 Voltar
+0️⃣ Menu principal
+=== conversa 4
+CLIENTE: quero lavar meu hb20 amanhã às 10
+ROBO: *Olá, Cliente.* Que bom ter você no nosso lava-jato.
+
+Como podemos ajudar?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 1
+ROBO: *Qual é o seu carro?*
+Escreva o modelo (ex.: *HB20 branco*) ou responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Hatch*. O que vamos fazer?
+
+1️⃣ Ducha — 30 min
+2️⃣ Lavagem completa — R$ 50 · 1h
+
+Responda com o *número* ou escreva o nome do serviço.
+3️⃣ Trocar o carro
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Qual data lhe seria mais conveniente?*
+
+1️⃣ Hoje 16/09
+2️⃣ Amanhã 17/09
+3️⃣ sex. 18/09
+4️⃣ sáb. 19/09
+5️⃣ seg. 21/09
+6️⃣ ter. 22/09
+
+Responda com o *número* do dia.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Qual horário você prefere?*
+
+*Manhã*
+1️⃣ 08:30
+2️⃣ 09:30
+3️⃣ 10:00
+4️⃣ 10:30
+5️⃣ 11:00
+6️⃣ 11:30
+
+*Tarde*
+7️⃣ 12:00
+8️⃣ 12:30
+
+9️⃣ Ver mais horários
+
+Responda com o *número* do horário.
+🔟 Voltar
+0️⃣ Menu principal
+=== conversa 5
+CLIENTE: oi
+ROBO: *Olá, Cliente.* Que bom ter você no nosso lava-jato.
+
+Como podemos ajudar?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 2
+ROBO: Você ainda não tem próximos horários marcados.
+
+1️⃣ *Marcar lavagem*
+0️⃣ Menu principal
+CLIENTE: 3
+ROBO: *Olá, Cliente.* Que bom ter você no nosso lava-jato.
+
+Como podemos ajudar?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+=== conversa 6
+CLIENTE: oi
+ROBO: *Olá, Cliente.* Que bom ter você no nosso lava-jato.
+
+Como podemos ajudar?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 1
+ROBO: *Qual é o seu carro?*
+Escreva o modelo (ex.: *HB20 branco*) ou responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+CLIENTE: gol
+ROBO: *Gol (hatch)*. O que vamos fazer?
+
+1️⃣ Ducha — 30 min
+2️⃣ Lavagem completa — R$ 50 · 1h
+
+Responda com o *número* ou escreva o nome do serviço.
+3️⃣ Trocar o carro
+0️⃣ Menu principal
+CLIENTE: lavagem completa
+ROBO: *Qual data lhe seria mais conveniente?*
+
+1️⃣ Hoje 16/09
+2️⃣ Amanhã 17/09
+3️⃣ sex. 18/09
+4️⃣ sáb. 19/09
+5️⃣ seg. 21/09
+6️⃣ ter. 22/09
+
+Responda com o *número* do dia.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: Rua das Flores, 123
+ROBO: *Não foi possível compreender sua resposta.* Podemos tentar novamente?
+
+1️⃣ Hoje 16/09
+2️⃣ Amanhã 17/09
+3️⃣ sex. 18/09
+4️⃣ sáb. 19/09
+5️⃣ seg. 21/09
+6️⃣ ter. 22/09
+
+Responda com o *número* do dia.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Qual horário você prefere?*
+
+*Manhã*
+1️⃣ 10:00
+2️⃣ 11:00
+
+*Tarde*
+3️⃣ 12:00
+4️⃣ 13:00
+5️⃣ 14:00
+6️⃣ 15:00
+7️⃣ 16:00
+8️⃣ 17:00
+
+Responda com o *número* do horário.
+9️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: menu
+ROBO: *Olá, Cliente.* Que bom ter você no nosso lava-jato.
+
+Como podemos ajudar?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 0
+ROBO: *Olá, Cliente.* Que bom ter você no nosso lava-jato.
+
+Como podemos ajudar?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 1
+ROBO: *Qual é o seu carro?*
+Escreva o modelo (ex.: *HB20 branco*) ou responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+CLIENTE: voltar
+ROBO: *Olá, Cliente.* Que bom ter você no nosso lava-jato.
+
+Como podemos ajudar?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: voltar
+ROBO: *Olá, Cliente.* Que bom ter você no nosso lava-jato.
+
+Como podemos ajudar?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+=== conversa 7
+CLIENTE: oi
+ROBO: *Olá, Cliente.* Que bom ter você no nosso lava-jato.
+
+Como podemos ajudar?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 1
+ROBO: *Qual é o seu carro?*
+Escreva o modelo (ex.: *HB20 branco*) ou responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+CLIENTE: s10
+ROBO: *S10 (caminhonete)*. O que vamos fazer?
+
+1️⃣ Ducha — 30 min
+2️⃣ Lavagem completa — R$ 80 · 1h30
+
+Responda com o *número* ou escreva o nome do serviço.
+3️⃣ Trocar o carro
+0️⃣ Menu principal
+CLIENTE: lavagem
+ROBO: Você quis dizer *Lavagem completa*?
+
+1️⃣ Sim
+2️⃣ Ver todos os serviços
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Qual data lhe seria mais conveniente?*
+
+1️⃣ Hoje 16/09
+2️⃣ Amanhã 17/09
+3️⃣ sex. 18/09
+4️⃣ sáb. 19/09
+5️⃣ seg. 21/09
+6️⃣ ter. 22/09
+
+Responda com o *número* do dia.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Qual horário você prefere?*
+
+*Manhã*
+1️⃣ 09:30
+2️⃣ 11:00
+
+*Tarde*
+3️⃣ 12:30
+4️⃣ 14:00
+5️⃣ 15:30
+
+Responda com o *número* do horário.
+6️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 2
+ROBO: *Por favor, confirme os dados abaixo:*
+
+*Carro:* S10 (caminhonete)
+*Serviço:* Lavagem completa
+*Dia:* quarta, 16/09/2026
+*Hora:* 11:00
+*Valor:* R$ 80
+
+1️⃣ *Confirmar*
+2️⃣ *Corrigir*
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Horário confirmado, Cliente.* Agradecemos a preferência e aguardamos sua visita.
+
+*Dia:* quarta, 16/09/2026
+*Hora:* 11:00
+*Carro:* S10
+*Serviço:* Lavagem completa
+*Valor total:* R$ 80
+*Duração:* cerca de 1 h 30 min (termina por volta de 12:30)
+*Pagamento por Pix:* loja@exemplo.com
+
+Caso precise alterar, volte ao menu principal e escolha *2* para remarcar ou cancelar.
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Tudo certo.* Para agendar, reagendar ou cancelar um horário, volte ao menu principal.
+
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Tudo certo.* Para agendar, reagendar ou cancelar um horário, volte ao menu principal.
+
+0️⃣ Menu principal
+CLIENTE: quero cancelar
+ROBO: *Seus próximos horários:*
+
+1️⃣ Lavagem completa, S10, quarta, 16/09/2026 às 11:00
+
+Responda com o *número* para reagendar ou cancelar.
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Lavagem completa, S10, quarta, 16/09/2026 às 11:00*
+
+1️⃣ *Reagendar*
+2️⃣ *Cancelar*
+
+Responda com o *número*.
+3️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 2
+ROBO: *Por favor, confirme os dados abaixo:*
+
+Cancelar *Lavagem completa, S10, quarta, 16/09/2026 às 11:00*?
+
+1️⃣ *Confirmar cancelamento*
+2️⃣ *Voltar ao menu*
+CLIENTE: 1
+ROBO: *Agendamento cancelado, Cliente.* Será um prazer atender você em outra ocasião.
+
+*Lavagem completa* (S10), quarta, 16/09/2026 às 11:00.
+
+Para marcar outro horário, volte ao menu principal.
+0️⃣ Menu principal
+##### DESCONTRAIDO chegada=false
+=== conversa 0
+CLIENTE: oi
+ROBO: *E aí, Cliente!* Tudo joia? 👋
+
+Como podemos ajudar?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 1
+ROBO: 🚗 *Qual é o seu carro?*
+Escreva o modelo (ex.: *HB20 branco*) ou responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+CLIENTE: hb20 branco
+ROBO: 🚗 *HB20 branco (hatch)*
+🚿 O que vamos fazer?
+
+1️⃣ Ducha — 30 min
+2️⃣ Lavagem completa — R$ 50 · 1h
+
+Responda com o *número* ou escreva o nome do serviço.
+3️⃣ Trocar o carro
+0️⃣ Menu principal
+CLIENTE: lavagem completa
+ROBO: 📅 *Qual dia fica melhor pra você?*
+
+1️⃣ Hoje 16/09
+2️⃣ Amanhã 17/09
+3️⃣ sex. 18/09
+4️⃣ sáb. 19/09
+5️⃣ seg. 21/09
+6️⃣ ter. 22/09
+
+Responda com o *número* do dia.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: ⏰ *Que horas fica bom pra você?*
+
+*🌅 Manhã*
+1️⃣ 09:00
+2️⃣ 10:00
+3️⃣ 11:00
+
+*☀️ Tarde*
+4️⃣ 12:00
+5️⃣ 13:00
+6️⃣ 14:00
+7️⃣ 15:00
+8️⃣ 16:00
+9️⃣ 17:00
+
+Responda com o *número* do horário.
+🔟 Voltar
+0️⃣ Menu principal
+CLIENTE: 3
+ROBO: 📋 *Confere aí se está tudo certo:*
+
+🚗 *Carro:* HB20 branco (hatch)
+🚿 *Serviço:* Lavagem completa
+📅 *Dia:* quarta, 16/09/2026
+⏰ *Hora:* 11:00
+💰 *Valor:* R$ 50
+
+1️⃣ *Confirmar*
+2️⃣ *Corrigir*
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: ✅ *Fechou, Cliente!* Horário reservado, te esperamos!
+
+📅 *Dia:* quarta, 16/09/2026
+⏰ *Hora:* 11:00
+🚗 *Carro:* HB20 branco
+🚿 *Serviço:* Lavagem completa
+💰 *Valor total:* R$ 50
+⏱️ *Duração:* cerca de 1 h (termina por volta de 12:00)
+💠 *Pagamento por Pix:* loja@exemplo.com
+
+Se precisar mudar, volta pro menu principal e escolhe *2* pra remarcar ou cancelar.
+0️⃣ Menu principal
+CLIENTE: agendamentos
+ROBO: 📅 *Olha seus próximos horários:*
+
+1️⃣ Lavagem completa, HB20 branco, quarta, 16/09/2026 às 11:00
+
+Responda com o *número* para reagendar ou cancelar.
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Lavagem completa, HB20 branco, quarta, 16/09/2026 às 11:00*
+
+1️⃣ *Reagendar*
+2️⃣ *Cancelar*
+
+Responda com o *número*.
+3️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: 📅 *Qual dia fica melhor pra você?*
+
+1️⃣ Hoje 16/09
+2️⃣ Amanhã 17/09
+3️⃣ sex. 18/09
+4️⃣ sáb. 19/09
+5️⃣ seg. 21/09
+6️⃣ ter. 22/09
+
+Responda com o *número* do dia.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 2
+ROBO: ⏰ *Que horas fica bom pra você?*
+
+*🌅 Manhã*
+1️⃣ 08:00
+2️⃣ 09:00
+3️⃣ 10:00
+4️⃣ 11:00
+
+*☀️ Tarde*
+5️⃣ 12:00
+6️⃣ 13:00
+7️⃣ 14:00
+8️⃣ 15:00
+
+9️⃣ Ver mais horários
+
+Responda com o *número* do horário.
+🔟 Voltar
+0️⃣ Menu principal
+CLIENTE: 2
+ROBO: 📋 *Confere aí se está tudo certo:*
+
+*Novo horário:*
+🚗 *Carro:* HB20 branco
+🚿 *Serviço:* Lavagem completa
+📅 *Dia:* quinta, 17/09/2026
+⏰ *Hora:* 09:00
+💰 *Valor:* R$ 50
+
+1️⃣ *Confirmar*
+2️⃣ *Corrigir*
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: 🔄 *Remarcado, Cliente!* Anota aí o novo horário.
+
+📅 *Novo dia:* quinta, 17/09/2026
+⏰ *Novo horário:* 09:00
+🚗 *Carro:* HB20 branco
+🚿 *Serviço:* Lavagem completa
+💰 *Valor total:* R$ 50
+⏱️ *Duração:* cerca de 1 h (termina por volta de 10:00)
+
+Te esperamos lá!
+0️⃣ Menu principal
+CLIENTE: agendamentos
+ROBO: 📅 *Olha seus próximos horários:*
+
+1️⃣ Lavagem completa, HB20 branco, quinta, 17/09/2026 às 09:00
+
+Responda com o *número* para reagendar ou cancelar.
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Lavagem completa, HB20 branco, quinta, 17/09/2026 às 09:00*
+
+1️⃣ *Reagendar*
+2️⃣ *Cancelar*
+
+Responda com o *número*.
+3️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 2
+ROBO: 📋 *Confere aí se está tudo certo:*
+
+Cancelar *Lavagem completa, HB20 branco, quinta, 17/09/2026 às 09:00*?
+
+1️⃣ *Confirmar cancelamento*
+2️⃣ *Voltar ao menu*
+CLIENTE: 1
+ROBO: ❌ *Tudo certo, Cliente, horário cancelado!* Quando quiser, é só chamar.
+
+*Lavagem completa* (HB20 branco), quinta, 17/09/2026 às 09:00.
+
+Para marcar outro horário, volte ao menu principal.
+0️⃣ Menu principal
+=== conversa 1
+CLIENTE: bom dia
+ROBO: *E aí, Cliente!* Tudo joia? 👋
+
+Como podemos ajudar?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 1
+ROBO: 🚗 *Qual é o seu carro?*
+Escreva o modelo (ex.: *HB20 branco*) ou responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+CLIENTE: compass
+ROBO: 🚗 *Compass (SUV)*
+🚿 O que vamos fazer?
+
+1️⃣ Ducha — 30 min
+2️⃣ Lavagem completa — R$ 70 · 1h20
+
+Responda com o *número* ou escreva o nome do serviço.
+3️⃣ Trocar o carro
+0️⃣ Menu principal
+CLIENTE: 2
+ROBO: 📅 *Qual dia fica melhor pra você?*
+
+1️⃣ Hoje 16/09
+2️⃣ Amanhã 17/09
+3️⃣ sex. 18/09
+4️⃣ sáb. 19/09
+5️⃣ seg. 21/09
+6️⃣ ter. 22/09
+
+Responda com o *número* do dia.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 2
+ROBO: ⏰ *Que horas fica bom pra você?*
+
+*🌅 Manhã*
+1️⃣ 08:00
+2️⃣ 09:20
+3️⃣ 10:40
+
+*☀️ Tarde*
+4️⃣ 12:00
+5️⃣ 13:20
+6️⃣ 14:40
+7️⃣ 16:00
+
+Responda com o *número* do horário.
+8️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: voltar
+ROBO: 📅 *Qual dia fica melhor pra você?*
+
+1️⃣ Hoje 16/09
+2️⃣ Amanhã 17/09
+3️⃣ sex. 18/09
+4️⃣ sáb. 19/09
+5️⃣ seg. 21/09
+6️⃣ ter. 22/09
+
+Responda com o *número* do dia.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: ⏰ *Que horas fica bom pra você?*
+
+*🌅 Manhã*
+1️⃣ 09:20
+2️⃣ 10:40
+
+*☀️ Tarde*
+3️⃣ 12:00
+4️⃣ 13:20
+5️⃣ 14:40
+6️⃣ 16:00
+
+Responda com o *número* do horário.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: 📋 *Confere aí se está tudo certo:*
+
+🚗 *Carro:* Compass (SUV)
+🚿 *Serviço:* Lavagem completa
+📅 *Dia:* quarta, 16/09/2026
+⏰ *Hora:* 09:20
+💰 *Valor:* R$ 70
+
+1️⃣ *Confirmar*
+2️⃣ *Corrigir*
+0️⃣ Menu principal
+CLIENTE: 2
+ROBO: ⏰ *Que horas fica bom pra você?*
+
+*🌅 Manhã*
+1️⃣ 09:20
+2️⃣ 10:40
+
+*☀️ Tarde*
+3️⃣ 12:00
+4️⃣ 13:20
+5️⃣ 14:40
+6️⃣ 16:00
+
+Responda com o *número* do horário.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: voltar
+ROBO: 📅 *Qual dia fica melhor pra você?*
+
+1️⃣ Hoje 16/09
+2️⃣ Amanhã 17/09
+3️⃣ sex. 18/09
+4️⃣ sáb. 19/09
+5️⃣ seg. 21/09
+6️⃣ ter. 22/09
+
+Responda com o *número* do dia.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 3
+ROBO: ⏰ *Que horas fica bom pra você?*
+
+*🌅 Manhã*
+1️⃣ 08:00
+2️⃣ 09:20
+3️⃣ 10:40
+
+*☀️ Tarde*
+4️⃣ 12:00
+5️⃣ 13:20
+6️⃣ 14:40
+7️⃣ 16:00
+
+Responda com o *número* do horário.
+8️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 2
+ROBO: 📋 *Confere aí se está tudo certo:*
+
+🚗 *Carro:* Compass (SUV)
+🚿 *Serviço:* Lavagem completa
+📅 *Dia:* sexta, 18/09/2026
+⏰ *Hora:* 09:20
+💰 *Valor:* R$ 70
+
+1️⃣ *Confirmar*
+2️⃣ *Corrigir*
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: ✅ *Fechou, Cliente!* Horário reservado, te esperamos!
+
+📅 *Dia:* sexta, 18/09/2026
+⏰ *Hora:* 09:20
+🚗 *Carro:* Compass
+🚿 *Serviço:* Lavagem completa
+💰 *Valor total:* R$ 70
+⏱️ *Duração:* cerca de 1 h 20 min (termina por volta de 10:40)
+💠 *Pagamento por Pix:* loja@exemplo.com
+
+Se precisar mudar, volta pro menu principal e escolhe *2* pra remarcar ou cancelar.
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Tá tudo certo!* Pra marcar, remarcar ou cancelar, é só voltar pro menu principal.
+
+0️⃣ Menu principal
+CLIENTE: obrigado
+ROBO: Por nada!
+0️⃣ Menu principal
+MARCADO: 2026-09-18T09:20-03:00[America/Sao_Paulo] vaga-1 CONFIRMED 7000 Compass
+=== conversa 2
+CLIENTE: oi
+ROBO: *E aí, Cliente!* Tudo joia? 👋
+
+Como podemos ajudar?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: vocês buscam?
+ROBO: *Opa, não entendi!* Manda de novo?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: tem leva e traz?
+ROBO: *Opa, não entendi!* Manda de novo?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: busca e entrega
+ROBO: *Opa, não entendi!* Manda de novo?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 1
+ROBO: 🚗 *Qual é o seu carro?*
+Escreva o modelo (ex.: *HB20 branco*) ou responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+CLIENTE: moto
+ROBO: 🚗 *Moto*
+🚿 O que vamos fazer?
+
+1️⃣ Ducha — 30 min
+2️⃣ Lavagem completa — R$ 90 · 1h40
+
+Responda com o *número* ou escreva o nome do serviço.
+3️⃣ Trocar o carro
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: 📅 *Qual dia fica melhor pra você?*
+
+1️⃣ Hoje 16/09
+2️⃣ Amanhã 17/09
+3️⃣ sex. 18/09
+4️⃣ sáb. 19/09
+5️⃣ seg. 21/09
+6️⃣ ter. 22/09
+
+Responda com o *número* do dia.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: vocês buscam
+ROBO: *Opa, não entendi!* Manda de novo?
+
+1️⃣ Hoje 16/09
+2️⃣ Amanhã 17/09
+3️⃣ sex. 18/09
+4️⃣ sáb. 19/09
+5️⃣ seg. 21/09
+6️⃣ ter. 22/09
+
+Responda com o *número* do dia.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: ⏰ *Que horas fica bom pra você?*
+
+*🌅 Manhã*
+1️⃣ 08:30
+2️⃣ 09:00
+3️⃣ 09:30
+4️⃣ 10:00
+5️⃣ 10:30
+6️⃣ 11:00
+7️⃣ 11:30
+
+*☀️ Tarde*
+8️⃣ 12:00
+
+9️⃣ Ver mais horários
+
+Responda com o *número* do horário.
+🔟 Voltar
+0️⃣ Menu principal
+CLIENTE: sim
+ROBO: *Opa, não entendi!* Manda de novo?
+
+*🌅 Manhã*
+1️⃣ 08:30
+2️⃣ 09:00
+3️⃣ 09:30
+4️⃣ 10:00
+5️⃣ 10:30
+6️⃣ 11:00
+7️⃣ 11:30
+
+*☀️ Tarde*
+8️⃣ 12:00
+
+9️⃣ Ver mais horários
+
+Responda com o *número* do horário.
+🔟 Voltar
+0️⃣ Menu principal
+CLIENTE: 2
+ROBO: 📋 *Confere aí se está tudo certo:*
+
+🚗 *Carro:* Moto
+🚿 *Serviço:* Ducha
+📅 *Dia:* quarta, 16/09/2026
+⏰ *Hora:* 09:00
+
+1️⃣ *Confirmar*
+2️⃣ *Corrigir*
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: ✅ *Fechou, Cliente!* Horário reservado, te esperamos!
+
+📅 *Dia:* quarta, 16/09/2026
+⏰ *Hora:* 09:00
+🚗 *Carro:* Moto
+🚿 *Serviço:* Ducha
+⏱️ *Duração:* cerca de 30 min (termina por volta de 09:30)
+💠 *Pagamento por Pix:* loja@exemplo.com
+
+Se precisar mudar, volta pro menu principal e escolhe *2* pra remarcar ou cancelar.
+0️⃣ Menu principal
+CLIENTE: sim
+ROBO: *Tá tudo certo!* Pra marcar, remarcar ou cancelar, é só voltar pro menu principal.
+
+0️⃣ Menu principal
+MARCADO: 2026-09-16T09:00-03:00[America/Sao_Paulo] vaga-1 CONFIRMED 0 Moto
+=== conversa 3
+CLIENTE: oi
+ROBO: *E aí, Cliente!* Tudo joia? 👋
+
+Como podemos ajudar?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 1
+ROBO: 🚗 *Qual é o seu carro?*
+Escreva o modelo (ex.: *HB20 branco*) ou responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+CLIENTE: 4
+ROBO: 🚗 *Caminhonete*
+🚿 O que vamos fazer?
+
+1️⃣ Ducha — 30 min
+2️⃣ Lavagem completa — R$ 80 · 1h30
+
+Responda com o *número* ou escreva o nome do serviço.
+3️⃣ Trocar o carro
+0️⃣ Menu principal
+CLIENTE: voltar
+ROBO: 🚗 *Qual é o seu carro?*
+Escreva o modelo (ex.: *HB20 branco*) ou responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: 🚗 *Hatch*
+🚿 O que vamos fazer?
+
+1️⃣ Ducha — 30 min
+2️⃣ Lavagem completa — R$ 50 · 1h
+
+Responda com o *número* ou escreva o nome do serviço.
+3️⃣ Trocar o carro
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: 📅 *Qual dia fica melhor pra você?*
+
+1️⃣ Hoje 16/09
+2️⃣ Amanhã 17/09
+3️⃣ sex. 18/09
+4️⃣ sáb. 19/09
+5️⃣ seg. 21/09
+6️⃣ ter. 22/09
+
+Responda com o *número* do dia.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 99
+ROBO: *Opa, não entendi!* Manda de novo?
+
+1️⃣ Hoje 16/09
+2️⃣ Amanhã 17/09
+3️⃣ sex. 18/09
+4️⃣ sáb. 19/09
+5️⃣ seg. 21/09
+6️⃣ ter. 22/09
+
+Responda com o *número* do dia.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: abc
+ROBO: *Opa, não entendi!* Manda de novo?
+
+1️⃣ Hoje 16/09
+2️⃣ Amanhã 17/09
+3️⃣ sex. 18/09
+4️⃣ sáb. 19/09
+5️⃣ seg. 21/09
+6️⃣ ter. 22/09
+
+Responda com o *número* do dia.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: ⏰ *Que horas fica bom pra você?*
+
+*🌅 Manhã*
+1️⃣ 08:30
+2️⃣ 09:30
+3️⃣ 10:00
+4️⃣ 10:30
+5️⃣ 11:00
+6️⃣ 11:30
+
+*☀️ Tarde*
+7️⃣ 12:00
+8️⃣ 12:30
+
+9️⃣ Ver mais horários
+
+Responda com o *número* do horário.
+🔟 Voltar
+0️⃣ Menu principal
+CLIENTE: 77
+ROBO: *Opa, não entendi!* Manda de novo?
+
+*🌅 Manhã*
+1️⃣ 08:30
+2️⃣ 09:30
+3️⃣ 10:00
+4️⃣ 10:30
+5️⃣ 11:00
+6️⃣ 11:30
+
+*☀️ Tarde*
+7️⃣ 12:00
+8️⃣ 12:30
+
+9️⃣ Ver mais horários
+
+Responda com o *número* do horário.
+🔟 Voltar
+0️⃣ Menu principal
+CLIENTE: xyz
+ROBO: *Opa, não entendi!* Manda de novo?
+
+*🌅 Manhã*
+1️⃣ 08:30
+2️⃣ 09:30
+3️⃣ 10:00
+4️⃣ 10:30
+5️⃣ 11:00
+6️⃣ 11:30
+
+*☀️ Tarde*
+7️⃣ 12:00
+8️⃣ 12:30
+
+9️⃣ Ver mais horários
+
+Responda com o *número* do horário.
+🔟 Voltar
+0️⃣ Menu principal
+CLIENTE: zzz
+ROBO: *Opa, não entendi!* Manda de novo?
+
+*🌅 Manhã*
+1️⃣ 08:30
+2️⃣ 09:30
+3️⃣ 10:00
+4️⃣ 10:30
+5️⃣ 11:00
+6️⃣ 11:30
+
+*☀️ Tarde*
+7️⃣ 12:00
+8️⃣ 12:30
+
+9️⃣ Ver mais horários
+
+Responda com o *número* do horário.
+🔟 Voltar
+0️⃣ Menu principal
+=== conversa 4
+CLIENTE: quero lavar meu hb20 amanhã às 10
+ROBO: *E aí, Cliente!* Tudo joia? 👋
+
+Como podemos ajudar?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 1
+ROBO: 🚗 *Qual é o seu carro?*
+Escreva o modelo (ex.: *HB20 branco*) ou responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: 🚗 *Hatch*
+🚿 O que vamos fazer?
+
+1️⃣ Ducha — 30 min
+2️⃣ Lavagem completa — R$ 50 · 1h
+
+Responda com o *número* ou escreva o nome do serviço.
+3️⃣ Trocar o carro
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: 📅 *Qual dia fica melhor pra você?*
+
+1️⃣ Hoje 16/09
+2️⃣ Amanhã 17/09
+3️⃣ sex. 18/09
+4️⃣ sáb. 19/09
+5️⃣ seg. 21/09
+6️⃣ ter. 22/09
+
+Responda com o *número* do dia.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: ⏰ *Que horas fica bom pra você?*
+
+*🌅 Manhã*
+1️⃣ 08:30
+2️⃣ 09:30
+3️⃣ 10:00
+4️⃣ 10:30
+5️⃣ 11:00
+6️⃣ 11:30
+
+*☀️ Tarde*
+7️⃣ 12:00
+8️⃣ 12:30
+
+9️⃣ Ver mais horários
+
+Responda com o *número* do horário.
+🔟 Voltar
+0️⃣ Menu principal
+=== conversa 5
+CLIENTE: oi
+ROBO: *E aí, Cliente!* Tudo joia? 👋
+
+Como podemos ajudar?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 2
+ROBO: Você ainda não tem próximos horários marcados.
+
+1️⃣ *Marcar lavagem*
+0️⃣ Menu principal
+CLIENTE: 3
+ROBO: *E aí, Cliente!* Tudo joia? 👋
+
+Como podemos ajudar?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+=== conversa 6
+CLIENTE: oi
+ROBO: *E aí, Cliente!* Tudo joia? 👋
+
+Como podemos ajudar?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 1
+ROBO: 🚗 *Qual é o seu carro?*
+Escreva o modelo (ex.: *HB20 branco*) ou responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+CLIENTE: gol
+ROBO: 🚗 *Gol (hatch)*
+🚿 O que vamos fazer?
+
+1️⃣ Ducha — 30 min
+2️⃣ Lavagem completa — R$ 50 · 1h
+
+Responda com o *número* ou escreva o nome do serviço.
+3️⃣ Trocar o carro
+0️⃣ Menu principal
+CLIENTE: lavagem completa
+ROBO: 📅 *Qual dia fica melhor pra você?*
+
+1️⃣ Hoje 16/09
+2️⃣ Amanhã 17/09
+3️⃣ sex. 18/09
+4️⃣ sáb. 19/09
+5️⃣ seg. 21/09
+6️⃣ ter. 22/09
+
+Responda com o *número* do dia.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: Rua das Flores, 123
+ROBO: *Opa, não entendi!* Manda de novo?
+
+1️⃣ Hoje 16/09
+2️⃣ Amanhã 17/09
+3️⃣ sex. 18/09
+4️⃣ sáb. 19/09
+5️⃣ seg. 21/09
+6️⃣ ter. 22/09
+
+Responda com o *número* do dia.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: ⏰ *Que horas fica bom pra você?*
+
+*🌅 Manhã*
+1️⃣ 10:00
+2️⃣ 11:00
+
+*☀️ Tarde*
+3️⃣ 12:00
+4️⃣ 13:00
+5️⃣ 14:00
+6️⃣ 15:00
+7️⃣ 16:00
+8️⃣ 17:00
+
+Responda com o *número* do horário.
+9️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: menu
+ROBO: *E aí, Cliente!* Tudo joia? 👋
+
+Como podemos ajudar?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 0
+ROBO: *E aí, Cliente!* Tudo joia? 👋
+
+Como podemos ajudar?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 1
+ROBO: 🚗 *Qual é o seu carro?*
+Escreva o modelo (ex.: *HB20 branco*) ou responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+CLIENTE: voltar
+ROBO: *E aí, Cliente!* Tudo joia? 👋
+
+Como podemos ajudar?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: voltar
+ROBO: *E aí, Cliente!* Tudo joia? 👋
+
+Como podemos ajudar?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+=== conversa 7
+CLIENTE: oi
+ROBO: *E aí, Cliente!* Tudo joia? 👋
+
+Como podemos ajudar?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 1
+ROBO: 🚗 *Qual é o seu carro?*
+Escreva o modelo (ex.: *HB20 branco*) ou responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+CLIENTE: s10
+ROBO: 🚗 *S10 (caminhonete)*
+🚿 O que vamos fazer?
+
+1️⃣ Ducha — 30 min
+2️⃣ Lavagem completa — R$ 80 · 1h30
+
+Responda com o *número* ou escreva o nome do serviço.
+3️⃣ Trocar o carro
+0️⃣ Menu principal
+CLIENTE: lavagem
+ROBO: Você quis dizer *Lavagem completa*?
+
+1️⃣ Sim
+2️⃣ Ver todos os serviços
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: 📅 *Qual dia fica melhor pra você?*
+
+1️⃣ Hoje 16/09
+2️⃣ Amanhã 17/09
+3️⃣ sex. 18/09
+4️⃣ sáb. 19/09
+5️⃣ seg. 21/09
+6️⃣ ter. 22/09
+
+Responda com o *número* do dia.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: ⏰ *Que horas fica bom pra você?*
+
+*🌅 Manhã*
+1️⃣ 09:30
+2️⃣ 11:00
+
+*☀️ Tarde*
+3️⃣ 12:30
+4️⃣ 14:00
+5️⃣ 15:30
+
+Responda com o *número* do horário.
+6️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 2
+ROBO: 📋 *Confere aí se está tudo certo:*
+
+🚗 *Carro:* S10 (caminhonete)
+🚿 *Serviço:* Lavagem completa
+📅 *Dia:* quarta, 16/09/2026
+⏰ *Hora:* 11:00
+💰 *Valor:* R$ 80
+
+1️⃣ *Confirmar*
+2️⃣ *Corrigir*
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: ✅ *Fechou, Cliente!* Horário reservado, te esperamos!
+
+📅 *Dia:* quarta, 16/09/2026
+⏰ *Hora:* 11:00
+🚗 *Carro:* S10
+🚿 *Serviço:* Lavagem completa
+💰 *Valor total:* R$ 80
+⏱️ *Duração:* cerca de 1 h 30 min (termina por volta de 12:30)
+💠 *Pagamento por Pix:* loja@exemplo.com
+
+Se precisar mudar, volta pro menu principal e escolhe *2* pra remarcar ou cancelar.
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Tá tudo certo!* Pra marcar, remarcar ou cancelar, é só voltar pro menu principal.
+
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Tá tudo certo!* Pra marcar, remarcar ou cancelar, é só voltar pro menu principal.
+
+0️⃣ Menu principal
+CLIENTE: quero cancelar
+ROBO: 📅 *Olha seus próximos horários:*
+
+1️⃣ Lavagem completa, S10, quarta, 16/09/2026 às 11:00
+
+Responda com o *número* para reagendar ou cancelar.
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Lavagem completa, S10, quarta, 16/09/2026 às 11:00*
+
+1️⃣ *Reagendar*
+2️⃣ *Cancelar*
+
+Responda com o *número*.
+3️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 2
+ROBO: 📋 *Confere aí se está tudo certo:*
+
+Cancelar *Lavagem completa, S10, quarta, 16/09/2026 às 11:00*?
+
+1️⃣ *Confirmar cancelamento*
+2️⃣ *Voltar ao menu*
+CLIENTE: 1
+ROBO: ❌ *Tudo certo, Cliente, horário cancelado!* Quando quiser, é só chamar.
+
+*Lavagem completa* (S10), quarta, 16/09/2026 às 11:00.
+
+Para marcar outro horário, volte ao menu principal.
+0️⃣ Menu principal
+##### ENXUTO chegada=false
+=== conversa 0
+CLIENTE: oi
+ROBO: *Cliente*, olá!
+
+Como podemos ajudar?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 1
+ROBO: *Qual é o seu carro?*
+Escreva o modelo (ex.: *HB20 branco*) ou responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+CLIENTE: hb20 branco
+ROBO: *HB20 branco (hatch)*. O que vamos fazer?
+
+1️⃣ Ducha — 30 min
+2️⃣ Lavagem completa — R$ 50 · 1h
+
+Responda com o *número* ou escreva o nome do serviço.
+3️⃣ Trocar o carro
+0️⃣ Menu principal
+CLIENTE: lavagem completa
+ROBO: *Qual dia?*
+
+1️⃣ Hoje 16/09
+2️⃣ Amanhã 17/09
+3️⃣ sex. 18/09
+4️⃣ sáb. 19/09
+5️⃣ seg. 21/09
+6️⃣ ter. 22/09
+
+Responda com o *número* do dia.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Qual horário?*
+
+*Manhã*
+1️⃣ 09:00
+2️⃣ 10:00
+3️⃣ 11:00
+
+*Tarde*
+4️⃣ 12:00
+5️⃣ 13:00
+6️⃣ 14:00
+7️⃣ 15:00
+8️⃣ 16:00
+9️⃣ 17:00
+
+Responda com o *número* do horário.
+🔟 Voltar
+0️⃣ Menu principal
+CLIENTE: 3
+ROBO: *Confirme os dados:*
+
+*Carro:* HB20 branco (hatch)
+*Serviço:* Lavagem completa
+*Dia:* quarta, 16/09/2026
+*Hora:* 11:00
+*Valor:* R$ 50
+
+1️⃣ *Confirmar*
+2️⃣ *Corrigir*
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Cliente*, confirmado! Até lá.
+
+*Dia:* quarta, 16/09/2026
+*Hora:* 11:00
+*Carro:* HB20 branco
+*Serviço:* Lavagem completa
+*Valor total:* R$ 50
+*Duração:* cerca de 1 h (termina por volta de 12:00)
+*Pagamento por Pix:* loja@exemplo.com
+
+Para mudar, volte ao menu principal e escolha *2*.
+0️⃣ Menu principal
+CLIENTE: agendamentos
+ROBO: *Seus horários:*
+
+1️⃣ Lavagem completa, HB20 branco, quarta, 16/09/2026 às 11:00
+
+Responda com o *número* para reagendar ou cancelar.
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Lavagem completa, HB20 branco, quarta, 16/09/2026 às 11:00*
+
+1️⃣ *Reagendar*
+2️⃣ *Cancelar*
+
+Responda com o *número*.
+3️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Qual dia?*
+
+1️⃣ Hoje 16/09
+2️⃣ Amanhã 17/09
+3️⃣ sex. 18/09
+4️⃣ sáb. 19/09
+5️⃣ seg. 21/09
+6️⃣ ter. 22/09
+
+Responda com o *número* do dia.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 2
+ROBO: *Qual horário?*
+
+*Manhã*
+1️⃣ 08:00
+2️⃣ 09:00
+3️⃣ 10:00
+4️⃣ 11:00
+
+*Tarde*
+5️⃣ 12:00
+6️⃣ 13:00
+7️⃣ 14:00
+8️⃣ 15:00
+
+9️⃣ Ver mais horários
+
+Responda com o *número* do horário.
+🔟 Voltar
+0️⃣ Menu principal
+CLIENTE: 2
+ROBO: *Confirme os dados:*
+
+*Novo horário:*
+*Carro:* HB20 branco
+*Serviço:* Lavagem completa
+*Dia:* quinta, 17/09/2026
+*Hora:* 09:00
+*Valor:* R$ 50
+
+1️⃣ *Confirmar*
+2️⃣ *Corrigir*
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Cliente*, remarcado.
+
+*Novo dia:* quinta, 17/09/2026
+*Novo horário:* 09:00
+*Carro:* HB20 branco
+*Serviço:* Lavagem completa
+*Valor total:* R$ 50
+*Duração:* cerca de 1 h (termina por volta de 10:00)
+0️⃣ Menu principal
+CLIENTE: agendamentos
+ROBO: *Seus horários:*
+
+1️⃣ Lavagem completa, HB20 branco, quinta, 17/09/2026 às 09:00
+
+Responda com o *número* para reagendar ou cancelar.
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Lavagem completa, HB20 branco, quinta, 17/09/2026 às 09:00*
+
+1️⃣ *Reagendar*
+2️⃣ *Cancelar*
+
+Responda com o *número*.
+3️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 2
+ROBO: *Confirme os dados:*
+
+Cancelar *Lavagem completa, HB20 branco, quinta, 17/09/2026 às 09:00*?
+
+1️⃣ *Confirmar cancelamento*
+2️⃣ *Voltar ao menu*
+CLIENTE: 1
+ROBO: *Cliente*, cancelado.
+
+*Lavagem completa* (HB20 branco), quinta, 17/09/2026 às 09:00.
+
+Para marcar outro horário, volte ao menu principal.
+0️⃣ Menu principal
+=== conversa 1
+CLIENTE: bom dia
+ROBO: *Cliente*, olá!
+
+Como podemos ajudar?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 1
+ROBO: *Qual é o seu carro?*
+Escreva o modelo (ex.: *HB20 branco*) ou responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+CLIENTE: compass
+ROBO: *Compass (SUV)*. O que vamos fazer?
+
+1️⃣ Ducha — 30 min
+2️⃣ Lavagem completa — R$ 70 · 1h20
+
+Responda com o *número* ou escreva o nome do serviço.
+3️⃣ Trocar o carro
+0️⃣ Menu principal
+CLIENTE: 2
+ROBO: *Qual dia?*
+
+1️⃣ Hoje 16/09
+2️⃣ Amanhã 17/09
+3️⃣ sex. 18/09
+4️⃣ sáb. 19/09
+5️⃣ seg. 21/09
+6️⃣ ter. 22/09
+
+Responda com o *número* do dia.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 2
+ROBO: *Qual horário?*
+
+*Manhã*
+1️⃣ 08:00
+2️⃣ 09:20
+3️⃣ 10:40
+
+*Tarde*
+4️⃣ 12:00
+5️⃣ 13:20
+6️⃣ 14:40
+7️⃣ 16:00
+
+Responda com o *número* do horário.
+8️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: voltar
+ROBO: *Qual dia?*
+
+1️⃣ Hoje 16/09
+2️⃣ Amanhã 17/09
+3️⃣ sex. 18/09
+4️⃣ sáb. 19/09
+5️⃣ seg. 21/09
+6️⃣ ter. 22/09
+
+Responda com o *número* do dia.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Qual horário?*
+
+*Manhã*
+1️⃣ 09:20
+2️⃣ 10:40
+
+*Tarde*
+3️⃣ 12:00
+4️⃣ 13:20
+5️⃣ 14:40
+6️⃣ 16:00
+
+Responda com o *número* do horário.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Confirme os dados:*
+
+*Carro:* Compass (SUV)
+*Serviço:* Lavagem completa
+*Dia:* quarta, 16/09/2026
+*Hora:* 09:20
+*Valor:* R$ 70
+
+1️⃣ *Confirmar*
+2️⃣ *Corrigir*
+0️⃣ Menu principal
+CLIENTE: 2
+ROBO: *Qual horário?*
+
+*Manhã*
+1️⃣ 09:20
+2️⃣ 10:40
+
+*Tarde*
+3️⃣ 12:00
+4️⃣ 13:20
+5️⃣ 14:40
+6️⃣ 16:00
+
+Responda com o *número* do horário.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: voltar
+ROBO: *Qual dia?*
+
+1️⃣ Hoje 16/09
+2️⃣ Amanhã 17/09
+3️⃣ sex. 18/09
+4️⃣ sáb. 19/09
+5️⃣ seg. 21/09
+6️⃣ ter. 22/09
+
+Responda com o *número* do dia.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 3
+ROBO: *Qual horário?*
+
+*Manhã*
+1️⃣ 08:00
+2️⃣ 09:20
+3️⃣ 10:40
+
+*Tarde*
+4️⃣ 12:00
+5️⃣ 13:20
+6️⃣ 14:40
+7️⃣ 16:00
+
+Responda com o *número* do horário.
+8️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 2
+ROBO: *Confirme os dados:*
+
+*Carro:* Compass (SUV)
+*Serviço:* Lavagem completa
+*Dia:* sexta, 18/09/2026
+*Hora:* 09:20
+*Valor:* R$ 70
+
+1️⃣ *Confirmar*
+2️⃣ *Corrigir*
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Cliente*, confirmado! Até lá.
+
+*Dia:* sexta, 18/09/2026
+*Hora:* 09:20
+*Carro:* Compass
+*Serviço:* Lavagem completa
+*Valor total:* R$ 70
+*Duração:* cerca de 1 h 20 min (termina por volta de 10:40)
+*Pagamento por Pix:* loja@exemplo.com
+
+Para mudar, volte ao menu principal e escolha *2*.
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Tudo certo.* Para mudar algo, volte ao menu principal.
+
+0️⃣ Menu principal
+CLIENTE: obrigado
+ROBO: Por nada!
+0️⃣ Menu principal
+MARCADO: 2026-09-18T09:20-03:00[America/Sao_Paulo] vaga-1 CONFIRMED 7000 Compass
+=== conversa 2
+CLIENTE: oi
+ROBO: *Cliente*, olá!
+
+Como podemos ajudar?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: vocês buscam?
+ROBO: *Não entendi.* Tente novamente.
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: tem leva e traz?
+ROBO: *Não entendi.* Tente novamente.
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: busca e entrega
+ROBO: *Não entendi.* Tente novamente.
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 1
+ROBO: *Qual é o seu carro?*
+Escreva o modelo (ex.: *HB20 branco*) ou responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+CLIENTE: moto
+ROBO: *Moto*. O que vamos fazer?
+
+1️⃣ Ducha — 30 min
+2️⃣ Lavagem completa — R$ 90 · 1h40
+
+Responda com o *número* ou escreva o nome do serviço.
+3️⃣ Trocar o carro
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Qual dia?*
+
+1️⃣ Hoje 16/09
+2️⃣ Amanhã 17/09
+3️⃣ sex. 18/09
+4️⃣ sáb. 19/09
+5️⃣ seg. 21/09
+6️⃣ ter. 22/09
+
+Responda com o *número* do dia.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: vocês buscam
+ROBO: *Não entendi.* Tente novamente.
+
+1️⃣ Hoje 16/09
+2️⃣ Amanhã 17/09
+3️⃣ sex. 18/09
+4️⃣ sáb. 19/09
+5️⃣ seg. 21/09
+6️⃣ ter. 22/09
+
+Responda com o *número* do dia.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Qual horário?*
+
+*Manhã*
+1️⃣ 08:30
+2️⃣ 09:00
+3️⃣ 09:30
+4️⃣ 10:00
+5️⃣ 10:30
+6️⃣ 11:00
+7️⃣ 11:30
+
+*Tarde*
+8️⃣ 12:00
+
+9️⃣ Ver mais horários
+
+Responda com o *número* do horário.
+🔟 Voltar
+0️⃣ Menu principal
+CLIENTE: sim
+ROBO: *Não entendi.* Tente novamente.
+
+*Manhã*
+1️⃣ 08:30
+2️⃣ 09:00
+3️⃣ 09:30
+4️⃣ 10:00
+5️⃣ 10:30
+6️⃣ 11:00
+7️⃣ 11:30
+
+*Tarde*
+8️⃣ 12:00
+
+9️⃣ Ver mais horários
+
+Responda com o *número* do horário.
+🔟 Voltar
+0️⃣ Menu principal
+CLIENTE: 2
+ROBO: *Confirme os dados:*
+
+*Carro:* Moto
+*Serviço:* Ducha
+*Dia:* quarta, 16/09/2026
+*Hora:* 09:00
+
+1️⃣ *Confirmar*
+2️⃣ *Corrigir*
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Cliente*, confirmado! Até lá.
+
+*Dia:* quarta, 16/09/2026
+*Hora:* 09:00
+*Carro:* Moto
+*Serviço:* Ducha
+*Duração:* cerca de 30 min (termina por volta de 09:30)
+*Pagamento por Pix:* loja@exemplo.com
+
+Para mudar, volte ao menu principal e escolha *2*.
+0️⃣ Menu principal
+CLIENTE: sim
+ROBO: *Tudo certo.* Para mudar algo, volte ao menu principal.
+
+0️⃣ Menu principal
+MARCADO: 2026-09-16T09:00-03:00[America/Sao_Paulo] vaga-1 CONFIRMED 0 Moto
+=== conversa 3
+CLIENTE: oi
+ROBO: *Cliente*, olá!
+
+Como podemos ajudar?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 1
+ROBO: *Qual é o seu carro?*
+Escreva o modelo (ex.: *HB20 branco*) ou responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+CLIENTE: 4
+ROBO: *Caminhonete*. O que vamos fazer?
+
+1️⃣ Ducha — 30 min
+2️⃣ Lavagem completa — R$ 80 · 1h30
+
+Responda com o *número* ou escreva o nome do serviço.
+3️⃣ Trocar o carro
+0️⃣ Menu principal
+CLIENTE: voltar
+ROBO: *Qual é o seu carro?*
+Escreva o modelo (ex.: *HB20 branco*) ou responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Hatch*. O que vamos fazer?
+
+1️⃣ Ducha — 30 min
+2️⃣ Lavagem completa — R$ 50 · 1h
+
+Responda com o *número* ou escreva o nome do serviço.
+3️⃣ Trocar o carro
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Qual dia?*
+
+1️⃣ Hoje 16/09
+2️⃣ Amanhã 17/09
+3️⃣ sex. 18/09
+4️⃣ sáb. 19/09
+5️⃣ seg. 21/09
+6️⃣ ter. 22/09
+
+Responda com o *número* do dia.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 99
+ROBO: *Não entendi.* Tente novamente.
+
+1️⃣ Hoje 16/09
+2️⃣ Amanhã 17/09
+3️⃣ sex. 18/09
+4️⃣ sáb. 19/09
+5️⃣ seg. 21/09
+6️⃣ ter. 22/09
+
+Responda com o *número* do dia.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: abc
+ROBO: *Não entendi.* Tente novamente.
+
+1️⃣ Hoje 16/09
+2️⃣ Amanhã 17/09
+3️⃣ sex. 18/09
+4️⃣ sáb. 19/09
+5️⃣ seg. 21/09
+6️⃣ ter. 22/09
+
+Responda com o *número* do dia.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Qual horário?*
+
+*Manhã*
+1️⃣ 08:30
+2️⃣ 09:30
+3️⃣ 10:00
+4️⃣ 10:30
+5️⃣ 11:00
+6️⃣ 11:30
+
+*Tarde*
+7️⃣ 12:00
+8️⃣ 12:30
+
+9️⃣ Ver mais horários
+
+Responda com o *número* do horário.
+🔟 Voltar
+0️⃣ Menu principal
+CLIENTE: 77
+ROBO: *Não entendi.* Tente novamente.
+
+*Manhã*
+1️⃣ 08:30
+2️⃣ 09:30
+3️⃣ 10:00
+4️⃣ 10:30
+5️⃣ 11:00
+6️⃣ 11:30
+
+*Tarde*
+7️⃣ 12:00
+8️⃣ 12:30
+
+9️⃣ Ver mais horários
+
+Responda com o *número* do horário.
+🔟 Voltar
+0️⃣ Menu principal
+CLIENTE: xyz
+ROBO: *Não entendi.* Tente novamente.
+
+*Manhã*
+1️⃣ 08:30
+2️⃣ 09:30
+3️⃣ 10:00
+4️⃣ 10:30
+5️⃣ 11:00
+6️⃣ 11:30
+
+*Tarde*
+7️⃣ 12:00
+8️⃣ 12:30
+
+9️⃣ Ver mais horários
+
+Responda com o *número* do horário.
+🔟 Voltar
+0️⃣ Menu principal
+CLIENTE: zzz
+ROBO: *Não entendi.* Tente novamente.
+
+*Manhã*
+1️⃣ 08:30
+2️⃣ 09:30
+3️⃣ 10:00
+4️⃣ 10:30
+5️⃣ 11:00
+6️⃣ 11:30
+
+*Tarde*
+7️⃣ 12:00
+8️⃣ 12:30
+
+9️⃣ Ver mais horários
+
+Responda com o *número* do horário.
+🔟 Voltar
+0️⃣ Menu principal
+=== conversa 4
+CLIENTE: quero lavar meu hb20 amanhã às 10
+ROBO: *Cliente*, olá!
+
+Como podemos ajudar?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 1
+ROBO: *Qual é o seu carro?*
+Escreva o modelo (ex.: *HB20 branco*) ou responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Hatch*. O que vamos fazer?
+
+1️⃣ Ducha — 30 min
+2️⃣ Lavagem completa — R$ 50 · 1h
+
+Responda com o *número* ou escreva o nome do serviço.
+3️⃣ Trocar o carro
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Qual dia?*
+
+1️⃣ Hoje 16/09
+2️⃣ Amanhã 17/09
+3️⃣ sex. 18/09
+4️⃣ sáb. 19/09
+5️⃣ seg. 21/09
+6️⃣ ter. 22/09
+
+Responda com o *número* do dia.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Qual horário?*
+
+*Manhã*
+1️⃣ 08:30
+2️⃣ 09:30
+3️⃣ 10:00
+4️⃣ 10:30
+5️⃣ 11:00
+6️⃣ 11:30
+
+*Tarde*
+7️⃣ 12:00
+8️⃣ 12:30
+
+9️⃣ Ver mais horários
+
+Responda com o *número* do horário.
+🔟 Voltar
+0️⃣ Menu principal
+=== conversa 5
+CLIENTE: oi
+ROBO: *Cliente*, olá!
+
+Como podemos ajudar?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 2
+ROBO: Você ainda não tem próximos horários marcados.
+
+1️⃣ *Marcar lavagem*
+0️⃣ Menu principal
+CLIENTE: 3
+ROBO: *Cliente*, olá!
+
+Como podemos ajudar?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+=== conversa 6
+CLIENTE: oi
+ROBO: *Cliente*, olá!
+
+Como podemos ajudar?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 1
+ROBO: *Qual é o seu carro?*
+Escreva o modelo (ex.: *HB20 branco*) ou responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+CLIENTE: gol
+ROBO: *Gol (hatch)*. O que vamos fazer?
+
+1️⃣ Ducha — 30 min
+2️⃣ Lavagem completa — R$ 50 · 1h
+
+Responda com o *número* ou escreva o nome do serviço.
+3️⃣ Trocar o carro
+0️⃣ Menu principal
+CLIENTE: lavagem completa
+ROBO: *Qual dia?*
+
+1️⃣ Hoje 16/09
+2️⃣ Amanhã 17/09
+3️⃣ sex. 18/09
+4️⃣ sáb. 19/09
+5️⃣ seg. 21/09
+6️⃣ ter. 22/09
+
+Responda com o *número* do dia.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: Rua das Flores, 123
+ROBO: *Não entendi.* Tente novamente.
+
+1️⃣ Hoje 16/09
+2️⃣ Amanhã 17/09
+3️⃣ sex. 18/09
+4️⃣ sáb. 19/09
+5️⃣ seg. 21/09
+6️⃣ ter. 22/09
+
+Responda com o *número* do dia.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Qual horário?*
+
+*Manhã*
+1️⃣ 10:00
+2️⃣ 11:00
+
+*Tarde*
+3️⃣ 12:00
+4️⃣ 13:00
+5️⃣ 14:00
+6️⃣ 15:00
+7️⃣ 16:00
+8️⃣ 17:00
+
+Responda com o *número* do horário.
+9️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: menu
+ROBO: *Cliente*, olá!
+
+Como podemos ajudar?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 0
+ROBO: *Cliente*, olá!
+
+Como podemos ajudar?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 1
+ROBO: *Qual é o seu carro?*
+Escreva o modelo (ex.: *HB20 branco*) ou responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+CLIENTE: voltar
+ROBO: *Cliente*, olá!
+
+Como podemos ajudar?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: voltar
+ROBO: *Cliente*, olá!
+
+Como podemos ajudar?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+=== conversa 7
+CLIENTE: oi
+ROBO: *Cliente*, olá!
+
+Como podemos ajudar?
+
+1️⃣ *Marcar lavagem*
+2️⃣ *Ver, mudar ou cancelar*
+3️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 1
+ROBO: *Qual é o seu carro?*
+Escreva o modelo (ex.: *HB20 branco*) ou responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+CLIENTE: s10
+ROBO: *S10 (caminhonete)*. O que vamos fazer?
+
+1️⃣ Ducha — 30 min
+2️⃣ Lavagem completa — R$ 80 · 1h30
+
+Responda com o *número* ou escreva o nome do serviço.
+3️⃣ Trocar o carro
+0️⃣ Menu principal
+CLIENTE: lavagem
+ROBO: Você quis dizer *Lavagem completa*?
+
+1️⃣ Sim
+2️⃣ Ver todos os serviços
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Qual dia?*
+
+1️⃣ Hoje 16/09
+2️⃣ Amanhã 17/09
+3️⃣ sex. 18/09
+4️⃣ sáb. 19/09
+5️⃣ seg. 21/09
+6️⃣ ter. 22/09
+
+Responda com o *número* do dia.
+7️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Qual horário?*
+
+*Manhã*
+1️⃣ 09:30
+2️⃣ 11:00
+
+*Tarde*
+3️⃣ 12:30
+4️⃣ 14:00
+5️⃣ 15:30
+
+Responda com o *número* do horário.
+6️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 2
+ROBO: *Confirme os dados:*
+
+*Carro:* S10 (caminhonete)
+*Serviço:* Lavagem completa
+*Dia:* quarta, 16/09/2026
+*Hora:* 11:00
+*Valor:* R$ 80
+
+1️⃣ *Confirmar*
+2️⃣ *Corrigir*
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Cliente*, confirmado! Até lá.
+
+*Dia:* quarta, 16/09/2026
+*Hora:* 11:00
+*Carro:* S10
+*Serviço:* Lavagem completa
+*Valor total:* R$ 80
+*Duração:* cerca de 1 h 30 min (termina por volta de 12:30)
+*Pagamento por Pix:* loja@exemplo.com
+
+Para mudar, volte ao menu principal e escolha *2*.
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Tudo certo.* Para mudar algo, volte ao menu principal.
+
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Tudo certo.* Para mudar algo, volte ao menu principal.
+
+0️⃣ Menu principal
+CLIENTE: quero cancelar
+ROBO: *Seus horários:*
+
+1️⃣ Lavagem completa, S10, quarta, 16/09/2026 às 11:00
+
+Responda com o *número* para reagendar ou cancelar.
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Lavagem completa, S10, quarta, 16/09/2026 às 11:00*
+
+1️⃣ *Reagendar*
+2️⃣ *Cancelar*
+
+Responda com o *número*.
+3️⃣ Voltar
+0️⃣ Menu principal
+CLIENTE: 2
+ROBO: *Confirme os dados:*
+
+Cancelar *Lavagem completa, S10, quarta, 16/09/2026 às 11:00*?
+
+1️⃣ *Confirmar cancelamento*
+2️⃣ *Voltar ao menu*
+CLIENTE: 1
+ROBO: *Cliente*, cancelado.
+
+*Lavagem completa* (S10), quarta, 16/09/2026 às 11:00.
+
+Para marcar outro horário, volte ao menu principal.
+0️⃣ Menu principal
+##### PADRAO chegada=true
+=== conversa 0
+CLIENTE: oi
+ROBO: *Olá, Cliente!* Que bom ter você por aqui. 👋
+
+Como podemos ajudar?
+
+1️⃣ *Ver preços e horário*
+2️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 1
+ROBO: 🚗 *Qual é o seu carro?*
+Escreva o modelo (ex.: *HB20 branco*) ou responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+CLIENTE: hb20 branco
+ROBO: 🚗 *HB20 branco (hatch)*
+
+• Ducha — 30 min
+• Lavagem completa — R$ 50 · 1h
+
+Aqui é por *ordem de chegada*, não precisa marcar. Hoje atendemos das 08:00 às 18:00.
+
+0️⃣ Menu principal
+CLIENTE: lavagem completa
+ROBO: 🚗 *Qual é o seu carro?*
+Escreva o modelo (ex.: *HB20 branco*) ou responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: 🚗 *Hatch*
+
+• Ducha — 30 min
+• Lavagem completa — R$ 50 · 1h
+
+Aqui é por *ordem de chegada*, não precisa marcar. Hoje atendemos das 08:00 às 18:00.
+
+0️⃣ Menu principal
+CLIENTE: 3
+ROBO: *Olá, Cliente!* Que bom ter você por aqui. 👋
+
+Como podemos ajudar?
+
+1️⃣ *Ver preços e horário*
+2️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 1
+ROBO: 🚗 *Qual é o seu carro?*
+Escreva o modelo (ex.: *HB20 branco*) ou responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+CLIENTE: agendamentos
+ROBO: Você ainda não tem próximos horários marcados.
+
+1️⃣ *Marcar lavagem*
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: 🚗 *Qual é o seu carro?*
+Escreva o modelo (ex.: *HB20 branco*) ou responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: 🚗 *Hatch*
+
+• Ducha — 30 min
+• Lavagem completa — R$ 50 · 1h
+
+Aqui é por *ordem de chegada*, não precisa marcar. Hoje atendemos das 08:00 às 18:00.
+
+0️⃣ Menu principal
+CLIENTE: 2
+ROBO: *Olá, Cliente!* Que bom ter você por aqui. 👋
+
+Como podemos ajudar?
+
+1️⃣ *Ver preços e horário*
+2️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 2
+ROBO: (nada)
+CLIENTE: 1
+ROBO: (nada)
+CLIENTE: agendamentos
+ROBO: (nada)
+CLIENTE: 1
+ROBO: (nada)
+CLIENTE: 2
+ROBO: (nada)
+CLIENTE: 1
+ROBO: (nada)
+=== conversa 1
+CLIENTE: bom dia
+ROBO: *Olá, Cliente!* Que bom ter você por aqui. 👋
+
+Como podemos ajudar?
+
+1️⃣ *Ver preços e horário*
+2️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 1
+ROBO: 🚗 *Qual é o seu carro?*
+Escreva o modelo (ex.: *HB20 branco*) ou responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+CLIENTE: compass
+ROBO: 🚗 *Compass (SUV)*
+
+• Ducha — 30 min
+• Lavagem completa — R$ 70 · 1h20
+
+Aqui é por *ordem de chegada*, não precisa marcar. Hoje atendemos das 08:00 às 18:00.
+
+0️⃣ Menu principal
+CLIENTE: 2
+ROBO: *Olá, Cliente!* Que bom ter você por aqui. 👋
+
+Como podemos ajudar?
+
+1️⃣ *Ver preços e horário*
+2️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 2
+ROBO: (nada)
+CLIENTE: voltar
+ROBO: (nada)
+CLIENTE: 1
+ROBO: (nada)
+CLIENTE: 1
+ROBO: (nada)
+CLIENTE: 2
+ROBO: (nada)
+CLIENTE: voltar
+ROBO: (nada)
+CLIENTE: 3
+ROBO: (nada)
+CLIENTE: 2
+ROBO: (nada)
+CLIENTE: 1
+ROBO: (nada)
+CLIENTE: 1
+ROBO: (nada)
+CLIENTE: obrigado
+ROBO: (nada)
+=== conversa 2
+CLIENTE: oi
+ROBO: *Olá, Cliente!* Que bom ter você por aqui. 👋
+
+Como podemos ajudar?
+
+1️⃣ *Ver preços e horário*
+2️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: vocês buscam?
+ROBO: *Não consegui entender sua escolha.* Vamos tentar de novo?
+
+1️⃣ *Ver preços e horário*
+2️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: tem leva e traz?
+ROBO: *Não consegui entender sua escolha.* Vamos tentar de novo?
+
+1️⃣ *Ver preços e horário*
+2️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: busca e entrega
+ROBO: *Não consegui entender sua escolha.* Vamos tentar de novo?
+
+1️⃣ *Ver preços e horário*
+2️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 1
+ROBO: 🚗 *Qual é o seu carro?*
+Escreva o modelo (ex.: *HB20 branco*) ou responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+CLIENTE: moto
+ROBO: 🚗 *Moto*
+
+• Ducha — 30 min
+• Lavagem completa — R$ 90 · 1h40
+
+Aqui é por *ordem de chegada*, não precisa marcar. Hoje atendemos das 08:00 às 18:00.
+
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Olá, Cliente!* Que bom ter você por aqui. 👋
+
+Como podemos ajudar?
+
+1️⃣ *Ver preços e horário*
+2️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: vocês buscam
+ROBO: *Não consegui entender sua escolha.* Vamos tentar de novo?
+
+1️⃣ *Ver preços e horário*
+2️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 1
+ROBO: 🚗 *Qual é o seu carro?*
+Escreva o modelo (ex.: *HB20 branco*) ou responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+CLIENTE: sim
+ROBO: *Não consegui entender sua escolha.* Vamos tentar de novo?
+
+Escreva *um* modelo de carro ou responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+CLIENTE: 2
+ROBO: 🚗 *Sedã*
+
+• Ducha — 30 min
+• Lavagem completa — R$ 60 · 1h10
+
+Aqui é por *ordem de chegada*, não precisa marcar. Hoje atendemos das 08:00 às 18:00.
+
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Olá, Cliente!* Que bom ter você por aqui. 👋
+
+Como podemos ajudar?
+
+1️⃣ *Ver preços e horário*
+2️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: sim
+ROBO: *Não consegui entender sua escolha.* Vamos tentar de novo?
+
+1️⃣ *Ver preços e horário*
+2️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+=== conversa 3
+CLIENTE: oi
+ROBO: *Olá, Cliente!* Que bom ter você por aqui. 👋
+
+Como podemos ajudar?
+
+1️⃣ *Ver preços e horário*
+2️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 1
+ROBO: 🚗 *Qual é o seu carro?*
+Escreva o modelo (ex.: *HB20 branco*) ou responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+CLIENTE: 4
+ROBO: 🚗 *Caminhonete*
+
+• Ducha — 30 min
+• Lavagem completa — R$ 80 · 1h30
+
+Aqui é por *ordem de chegada*, não precisa marcar. Hoje atendemos das 08:00 às 18:00.
+
+0️⃣ Menu principal
+CLIENTE: voltar
+ROBO: *Olá, Cliente!* Que bom ter você por aqui. 👋
+
+Como podemos ajudar?
+
+1️⃣ *Ver preços e horário*
+2️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 1
+ROBO: 🚗 *Qual é o seu carro?*
+Escreva o modelo (ex.: *HB20 branco*) ou responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: 🚗 *Hatch*
+
+• Ducha — 30 min
+• Lavagem completa — R$ 50 · 1h
+
+Aqui é por *ordem de chegada*, não precisa marcar. Hoje atendemos das 08:00 às 18:00.
+
+0️⃣ Menu principal
+CLIENTE: 99
+ROBO: *Olá, Cliente!* Que bom ter você por aqui. 👋
+
+Como podemos ajudar?
+
+1️⃣ *Ver preços e horário*
+2️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: abc
+ROBO: *Não consegui entender sua escolha.* Vamos tentar de novo?
+
+1️⃣ *Ver preços e horário*
+2️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 1
+ROBO: 🚗 *Qual é o seu carro?*
+Escreva o modelo (ex.: *HB20 branco*) ou responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+CLIENTE: 77
+ROBO: *Não consegui entender sua escolha.* Vamos tentar de novo?
+
+Escreva *um* modelo de carro ou responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+CLIENTE: xyz
+ROBO: 🚗 Qual é o tamanho do seu carro (*Xyz*)?
+Responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+CLIENTE: zzz
+ROBO: 🚗 Qual é o tamanho do seu carro (*Zzz*)?
+Responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+=== conversa 4
+CLIENTE: quero lavar meu hb20 amanhã às 10
+ROBO: *Olá, Cliente!* Que bom ter você por aqui. 👋
+
+Como podemos ajudar?
+
+1️⃣ *Ver preços e horário*
+2️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 1
+ROBO: 🚗 *Qual é o seu carro?*
+Escreva o modelo (ex.: *HB20 branco*) ou responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: 🚗 *Hatch*
+
+• Ducha — 30 min
+• Lavagem completa — R$ 50 · 1h
+
+Aqui é por *ordem de chegada*, não precisa marcar. Hoje atendemos das 08:00 às 18:00.
+
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Olá, Cliente!* Que bom ter você por aqui. 👋
+
+Como podemos ajudar?
+
+1️⃣ *Ver preços e horário*
+2️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 1
+ROBO: 🚗 *Qual é o seu carro?*
+Escreva o modelo (ex.: *HB20 branco*) ou responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+=== conversa 5
+CLIENTE: oi
+ROBO: *Olá, Cliente!* Que bom ter você por aqui. 👋
+
+Como podemos ajudar?
+
+1️⃣ *Ver preços e horário*
+2️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 2
+ROBO: (nada)
+CLIENTE: 3
+ROBO: (nada)
+=== conversa 6
+CLIENTE: oi
+ROBO: *Olá, Cliente!* Que bom ter você por aqui. 👋
+
+Como podemos ajudar?
+
+1️⃣ *Ver preços e horário*
+2️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 1
+ROBO: 🚗 *Qual é o seu carro?*
+Escreva o modelo (ex.: *HB20 branco*) ou responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+CLIENTE: gol
+ROBO: 🚗 *Gol (hatch)*
+
+• Ducha — 30 min
+• Lavagem completa — R$ 50 · 1h
+
+Aqui é por *ordem de chegada*, não precisa marcar. Hoje atendemos das 08:00 às 18:00.
+
+0️⃣ Menu principal
+CLIENTE: lavagem completa
+ROBO: 🚗 *Qual é o seu carro?*
+Escreva o modelo (ex.: *HB20 branco*) ou responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+CLIENTE: Rua das Flores, 123
+ROBO: *Não consegui entender sua escolha.* Vamos tentar de novo?
+
+Escreva *um* modelo de carro ou responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: 🚗 *Hatch*
+
+• Ducha — 30 min
+• Lavagem completa — R$ 50 · 1h
+
+Aqui é por *ordem de chegada*, não precisa marcar. Hoje atendemos das 08:00 às 18:00.
+
+0️⃣ Menu principal
+CLIENTE: menu
+ROBO: *Olá, Cliente!* Que bom ter você por aqui. 👋
+
+Como podemos ajudar?
+
+1️⃣ *Ver preços e horário*
+2️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 0
+ROBO: *Olá, Cliente!* Que bom ter você por aqui. 👋
+
+Como podemos ajudar?
+
+1️⃣ *Ver preços e horário*
+2️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 1
+ROBO: 🚗 *Qual é o seu carro?*
+Escreva o modelo (ex.: *HB20 branco*) ou responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+CLIENTE: voltar
+ROBO: *Olá, Cliente!* Que bom ter você por aqui. 👋
+
+Como podemos ajudar?
+
+1️⃣ *Ver preços e horário*
+2️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: voltar
+ROBO: *Olá, Cliente!* Que bom ter você por aqui. 👋
+
+Como podemos ajudar?
+
+1️⃣ *Ver preços e horário*
+2️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+=== conversa 7
+CLIENTE: oi
+ROBO: *Olá, Cliente!* Que bom ter você por aqui. 👋
+
+Como podemos ajudar?
+
+1️⃣ *Ver preços e horário*
+2️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 1
+ROBO: 🚗 *Qual é o seu carro?*
+Escreva o modelo (ex.: *HB20 branco*) ou responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+CLIENTE: s10
+ROBO: 🚗 *S10 (caminhonete)*
+
+• Ducha — 30 min
+• Lavagem completa — R$ 80 · 1h30
+
+Aqui é por *ordem de chegada*, não precisa marcar. Hoje atendemos das 08:00 às 18:00.
+
+0️⃣ Menu principal
+CLIENTE: lavagem
+ROBO: 🚗 *Qual é o seu carro?*
+Escreva o modelo (ex.: *HB20 branco*) ou responda com o *número*:
+
+1️⃣ Hatch (Onix, HB20)
+2️⃣ Sedã (Corolla, Voyage)
+3️⃣ SUV (Compass, Creta)
+4️⃣ Caminhonete (Strada, Hilux)
+5️⃣ Moto
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: 🚗 *Hatch*
+
+• Ducha — 30 min
+• Lavagem completa — R$ 50 · 1h
+
+Aqui é por *ordem de chegada*, não precisa marcar. Hoje atendemos das 08:00 às 18:00.
+
+0️⃣ Menu principal
+CLIENTE: 1
+ROBO: *Olá, Cliente!* Que bom ter você por aqui. 👋
+
+Como podemos ajudar?
+
+1️⃣ *Ver preços e horário*
+2️⃣ *Falar com o lava-jato*
+
+Responda com o *número* da opção.
+CLIENTE: 2
+ROBO: (nada)
+CLIENTE: 1
+ROBO: (nada)
+CLIENTE: 1
+ROBO: (nada)
+CLIENTE: 1
+ROBO: (nada)
+CLIENTE: quero cancelar
+ROBO: (nada)
+CLIENTE: 1
+ROBO: (nada)
+CLIENTE: 2
+ROBO: (nada)
+CLIENTE: 1
+ROBO: (nada)

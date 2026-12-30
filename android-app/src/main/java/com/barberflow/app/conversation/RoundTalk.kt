@@ -6,6 +6,7 @@ import com.barberflow.app.agenda.Transport
 import com.barberflow.app.agenda.roundInterval
 import com.barberflow.app.messaging.truncateWithEllipsis
 import java.text.Normalizer
+import java.time.LocalDate
 import java.util.Locale
 import org.json.JSONException
 import org.json.JSONObject
@@ -41,6 +42,7 @@ data class RoundChoice(
         pickupMinute = null,
         deliveryMinute = null,
         feeCents = if (kind.trips == 0) 0 else feeCents * next.trips / kind.trips,
+        address = if (next == Transport.OWN) "" else address,
     )
 
     companion object {
@@ -76,7 +78,7 @@ private fun spoken(text: String): List<String> =
 /** Palavras que não dizem quem faz a viagem. */
 private val FILLER = setOf(
     "por", "favor", "pf", "pfv", "entao", "prefiro", "quero", "queria", "gostaria", "que", "o", "meu", "carro", "a", "de", "do", "ai", "la", "mesmo", "ok",
-    "aqui", "em", "casa",
+    "aqui", "em", "casa", "obrigado", "obrigada", "obg", "claro",
 )
 private val SAME_WORD = mapOf(
     "vcs" to "voces", "vc" to "voces", "voce" to "voces", "ces" to "voces", "busquem" to "buscam", "entreguem" to "entregam", "tras" to "traz",
@@ -112,12 +114,10 @@ internal fun readTransport(text: String, settings: RoundSettings): Transport? {
         else -> null
     }
     val all = spoken(text)
-    if (only != null) {
-        if (all == listOf("sim")) return only
-        if (all == listOf("nao")) return Transport.OWN
-    }
-    val answer = if (all.size > 1) all.dropWhile { it == "sim" || it == "nao" && all.getOrNull(1) != "precisa" } else all
+    val refused = all.firstOrNull() == "nao" && all.getOrNull(1) != "precisa"
+    val answer = if (refused || all.firstOrNull() == "sim") all.drop(1) else all
     val said = answer.filter { it !in FILLER }.joinToString(" ") { SAME_WORD[it] ?: it }
+    if (said.isEmpty() && answer.size < all.size) return if (only == null) null else if (refused) Transport.OWN else only
     val wanted = when (said) {
         in SAYS_BOTH -> Transport.BOTH
         in SAYS_PICKUP -> Transport.PICKUP
@@ -126,6 +126,8 @@ internal fun readTransport(text: String, settings: RoundSettings): Transport? {
         "eu retiro", "eu busco" -> if (only == Transport.DELIVERY) Transport.OWN else null
         else -> null
     } ?: return null
+    // "Não busquem": o "não" só combina com "eu levo". Na dúvida, pergunta de novo em vez de cobrar uma viagem.
+    if (refused && wanted != Transport.OWN) return null
     return when {
         wanted == Transport.OWN -> wanted
         wanted == Transport.BOTH && only != null -> only
@@ -166,6 +168,37 @@ internal fun cleanAddress(text: String): String {
 }
 
 internal fun joinAddress(address: String, more: String): String = cleanAddress(if (address.isBlank()) more else "$address, $more")
+
+/** Palavras de quem mudou de assunto na pergunta do endereço. */
+private val OFF_TOPIC = setOf("quanto", "quando", "aceita", "aceitam", "pix", "cancelar", "cancela", "desisto", "desisti", "atendente")
+
+/** Sem número nenhum e com cara de pergunta, desistência ou cortesia: não é endereço. */
+internal fun isNotAnAddress(text: String): Boolean = text.none(Char::isDigit) &&
+    ('?' in text || isClearYes(text) || isPlainNo(text) || smallTalk(text) != null || isAppointmentCommand(text) || spoken(text).any { it in OFF_TOPIC })
+
+private val ADDRESS_IN_MESSAGE = Regex("(\\*Endereço:\\* |\\*É no mesmo endereço\\?\\*\\n)[^\\n]*")
+
+/** O resumo já enviado, sem o endereço. */
+internal fun withoutAddress(message: String): String = ADDRESS_IN_MESSAGE.replace(message, "$1(endereço apagado)")
+
+private val WEEKDAY_WORDS = mapOf(
+    "segunda" to 1, "seg" to 1, "terca" to 2, "ter" to 2, "quarta" to 3, "qua" to 3, "quinta" to 4, "qui" to 4,
+    "sexta" to 5, "sex" to 5, "sabado" to 6, "sab" to 6, "domingo" to 7, "dom" to 7,
+)
+private val DAY_FILLER = setOf("na", "no", "pode", "ser", "feira", "dia", "quero", "de", "por", "favor", "sim", "a", "para", "pra", "entao")
+
+/** "Sexta", "amanhã" ou "pode ser no sábado" num menu de dias: só quando a frase é só isso e o dia está na lista. */
+internal fun MenuSnapshot.writtenDay(text: String, today: LocalDate): MenuChoice? {
+    val word = spoken(text).filter { it !in DAY_FILLER }.singleOrNull() ?: return null
+    val days = items.mapNotNull { item -> runCatching { LocalDate.parse(item.id) }.getOrNull()?.let { it to item } }
+    return when (word) {
+        "hoje" -> days.firstOrNull { it.first == today }
+        "amanha" -> days.firstOrNull { it.first == today.plusDays(1) }
+        else -> WEEKDAY_WORDS[word]?.let { wanted -> days.singleOrNull { it.first.dayOfWeek.value == wanted } }
+    }?.second
+}
+
+internal fun hasLetterOrDigit(text: String): Boolean = text.codePoints().anyMatch(Character::isLetterOrDigit)
 
 /** Um endereço tem nome de rua: pelo menos três letras. "123" sozinho não é endereço. */
 internal fun hasStreet(text: String): Boolean = text.count(Char::isLetter) >= 3
@@ -225,8 +258,14 @@ internal fun transportQuestion(settings: RoundSettings, withEmojis: Boolean): St
         settings.offersPickup -> "*Quer que a gente busque o carro?*"
         else -> "*Quer que a gente entregue o carro pronto?*"
     }
+    val offered = when {
+        settings.offersPickup && settings.offersDelivery -> Transport.BOTH
+        settings.offersPickup -> Transport.PICKUP
+        else -> Transport.DELIVERY
+    }
+    val free = if (settings.priceCents > 0) "" else "\n${tripName(offered).replaceFirstChar { it.uppercase(Locale.ROOT) }} grátis."
     val where = if (settings.districts.isEmpty()) "" else "\n${if (settings.offersPickup) "Buscamos" else "Entregamos"} em: ${settings.districts.joinToString(", ")}."
-    return sign(CAR_SIGN, withEmojis) + question + where
+    return sign(CAR_SIGN, withEmojis) + question + free + where
 }
 
 /** Com um horário só, ele vai junto com a pergunta do dia: uma mensagem a menos. */
@@ -254,10 +293,10 @@ internal fun roundsAnswer(text: String, settings: RoundSettings, withEmojis: Boo
     return sign(CAR_SIGN, withEmojis) + opening + sentence + price + "."
 }
 
-/** "R$ 100 (lavagem R$ 70 + busca e entrega R$ 30)"; grátis ou sem preço cadastrado, só o que existe. */
+/** "R$ 100 (lavagem R$ 70 + busca e entrega R$ 30)" ou "R$ 40 (busca e entrega grátis)". */
 internal fun roundPrice(washCents: Long, feeCents: Long, kind: Transport): String? {
     val wash = formatServicePrice(washCents)
-    val fee = formatServicePrice(feeCents) ?: return wash
+    val fee = formatServicePrice(feeCents) ?: return wash?.let { "$it (${tripName(kind)} grátis)" }
     return if (wash == null) "$fee (${tripName(kind)})" else "${formatServicePrice(washCents + feeCents)} (lavagem $wash + ${tripName(kind)} $fee)"
 }
 

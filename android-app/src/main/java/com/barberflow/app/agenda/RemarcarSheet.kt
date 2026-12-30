@@ -361,7 +361,8 @@ internal fun RemarcarSheet(
     } else {
         null
     }
-    val roundsReady = bookedTransport == Transport.OWN || (data.roundsLoaded && newRounds != null)
+    val changesSomething = washStartEpochMs != appointment.startsAtEpochMs || (newRounds != null && !appointment.hasRounds(newRounds))
+    val roundsReady = bookedTransport == Transport.OWN || (data.roundsLoaded && newRounds != null && changesSomething)
 
     // A lista de escolha esconde provisórios do robô com conversa (como a aba Clientes); o cliente atual do agendamento segue visível pelo `data.clients` acima.
     val changeClientCandidates = remember(data.clients, data.messagingBindings) {
@@ -953,7 +954,8 @@ internal fun RemarcarSheet(
                         val targetStart = unambiguousEpochMs(date, slot, zone)
                         rescheduleError = null
                         savingRescheduleFailureSeq = executionState?.failureSeq ?: 0
-                        savingRescheduleStartEpochMs = targetStart
+                        // Na mesma hora, só a viagem muda: a hora igual no banco não prova que gravou.
+                        savingRescheduleStartEpochMs = targetStart?.takeIf { it != appointment.startsAtEpochMs }
                         host.execute {
                             val newStart = targetStart
                             val currentNow = agendaNowEpochMs()
@@ -1009,7 +1011,7 @@ internal fun RemarcarSheet(
                                             ownerDecided = ownerDecided,
                                         )
                                         val current = if (ok) null else db.dao().appointment(apptId)
-                                        if (ok || (current != null && current.status == STATUS_CONFIRMED && current.startsAtEpochMs == newStart)) {
+                                        if (ok || (current != null && current.status == STATUS_CONFIRMED && current.startsAtEpochMs == newStart && current.hasRounds(movedRounds))) {
                                             executionState?.markCommitted()
                                         }
                                         Triple(hadReminder, ok, current)
@@ -1046,7 +1048,7 @@ internal fun RemarcarSheet(
                                             onDismiss()
                                         }
                                         formatRescheduleSuccessMessage(hadPendingReminder)
-                                    } else if (current != null && current.status == STATUS_CONFIRMED && current.startsAtEpochMs == newStart) {
+                                    } else if (current != null && current.status == STATUS_CONFIRMED && current.startsAtEpochMs == newStart && current.hasRounds(movedRounds)) {
                                         // O robô remarcou para este mesmo horário um instante antes do toque: o que o dono queria já está valendo.
                                         updateScreenAfterSave {
                                             savingRescheduleStartEpochMs = null

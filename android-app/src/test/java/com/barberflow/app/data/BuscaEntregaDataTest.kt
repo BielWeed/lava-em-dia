@@ -10,6 +10,7 @@ import com.barberflow.app.LocalDataTransfer
 import com.barberflow.app.agenda.Round
 import com.barberflow.app.agenda.RoundSettings
 import com.barberflow.app.agenda.epochAt
+import com.barberflow.app.clientesconversas.ClientesAcoes
 import java.io.File
 import java.time.LocalDate
 import java.time.ZoneId
@@ -233,16 +234,16 @@ class BuscaEntregaDataTest {
             seed(db)
             val dao = db.dao()
             dao.saveMessagingBinding(MessagingBindingEntity(conversationId = "chat", clientId = "c", displayLabel = "Ana", paused = false, lastSeenAt = 1))
-            dao.enqueue(OutboxEntity("m", "chat", "Endereço: Rua A, 1", "m", state = "SENT"))
+            dao.enqueue(OutboxEntity("m", "chat", "🏠 *Endereço:* Rua A, 1, Centro\nValor", "m", state = "SENT"))
+            dao.saveConversation(ConversationSessionEntity("chat", "c", "REVIEW", "s", null, null, null, false, 1, "k", transport = "{}"))
             assertTrue(BookingStore(db).reserve(trip("a", "c")))
-            val clientes = db.clientesDao()
-            assertEquals("a entrega das 17 às 18 ainda não terminou", emptyList<String>(), clientes.pastAddresses("c", at(17, 59)))
-            assertEquals(0, clientes.erasePastAddresses("c", at(17, 59)))
-            assertEquals(listOf("Rua A, 1"), clientes.pastAddresses("c", at(18)))
-            assertEquals(1, clientes.eraseAddressFromSent("c", "Rua A, 1"))
-            assertEquals(1, clientes.erasePastAddresses("c", at(18)))
+            val acoes = ClientesAcoes(db)
+            assertEquals("a entrega das 17 às 18 ainda não terminou", 0, acoes.apagarEndereco("c", at(17, 59)))
+            assertEquals("Rua A, 1", dao.appointment("a")!!.address)
+            assertEquals(1, acoes.apagarEndereco("c", at(18)))
             assertEquals("", dao.appointment("a")!!.address)
-            assertEquals("Endereço: (endereço apagado)", dao.outboxMessage("m")!!.body)
+            assertEquals("🏠 *Endereço:* (endereço apagado)\nValor", dao.outboxMessage("m")!!.body)
+            assertEquals(null, dao.conversation("chat"))
             // A cópia feita depois de apagar continua restaurando.
             val other = memory()
             try {

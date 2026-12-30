@@ -34,6 +34,11 @@ class RoundTalkTest {
         assertEquals(Transport.PICKUP, readTransport("sim, podem buscar", pickupOnly))
         assertEquals(Transport.PICKUP, readTransport("leva e traz", pickupOnly))
         assertNull(readTransport("vocês entregam", pickupOnly))
+        assertEquals(Transport.PICKUP, readTransport("sim, por favor", pickupOnly))
+        assertEquals(Transport.OWN, readTransport("não, obrigado", pickupOnly))
+        assertEquals(Transport.OWN, readTransport("não, eu levo", pickupOnly))
+        listOf("não busquem", "não podem buscar", "não quero que busquem").forEach { assertNull(it, readTransport(it, pickupOnly)) }
+        assertNull(readTransport("não vocês buscam e entregam", both))
         assertEquals(Transport.DELIVERY, readTransport("sim", deliveryOnly))
         assertEquals(Transport.OWN, readTransport("eu retiro", deliveryOnly))
     }
@@ -65,6 +70,20 @@ class RoundTalkTest {
         assertTrue(cleanAddress("Rua " + "a".repeat(400)).length <= MAX_ADDRESS_LENGTH)
     }
 
+    @Test fun `mudar de assunto nao vira endereco`() {
+        listOf("cancelar", "sim", "não", "beleza", "quanto fica?", "aceita pix", "quero cancelar", "obrigado").forEach { assertTrue(it, isNotAnAddress(it)) }
+        listOf("Rua das Flores", "Rua das Flores, 123", "Centro", "Avenida Brasil", "123", "Travessa do Sim, 4").forEach { assertFalse(it, isNotAnAddress(it)) }
+    }
+
+    @Test fun `mensagem guardada perde so o endereco`() {
+        assertEquals(
+            "🏠 *Endereço:* (endereço apagado)\n💰 *Valor:* R$ 70",
+            withoutAddress("🏠 *Endereço:* Rua das Flores, 123\n💰 *Valor:* R$ 70"),
+        )
+        assertEquals("*É no mesmo endereço?*\n(endereço apagado)\n\n1️⃣ Sim", withoutAddress("*É no mesmo endereço?*\nRua A, 1\n\n1️⃣ Sim"))
+        assertEquals("🏠 *Qual é o endereço?*\nEscreva rua, número e bairro.", withoutAddress("🏠 *Qual é o endereço?*\nEscreva rua, número e bairro."))
+    }
+
     @Test fun `escolha vai e volta e o preco acompanha as viagens`() {
         val choice = RoundChoice(Transport.BOTH, 480, 1020, "Rua A, 1", true, 3000, 60)
         assertEquals(choice, RoundChoice.decode(choice.encode()))
@@ -73,7 +92,7 @@ class RoundTalkTest {
         assertEquals(1500L, choice.reducedTo(Transport.DELIVERY).feeCents)
         assertEquals(0L, choice.reducedTo(Transport.OWN).feeCents)
         assertEquals("R$ 100 (lavagem R$ 70 + busca e entrega R$ 30)", roundPrice(7000, 3000, Transport.BOTH))
-        assertEquals("R$ 70", roundPrice(7000, 0, Transport.BOTH))
+        assertEquals("R$ 70 (busca e entrega grátis)", roundPrice(7000, 0, Transport.BOTH))
         assertNull(roundPrice(0, 0, Transport.PICKUP))
     }
 }

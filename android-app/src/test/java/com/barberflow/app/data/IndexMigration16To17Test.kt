@@ -257,15 +257,18 @@ class IndexMigration16To17Test {
             val writable = db.openHelper.writableDatabase
             assertEquals(19, writable.version)
             assertAllExpectedIndices(writable)
-            val addedBy18 = mapOf(
+            val addedLater = mapOf(
                 "services" to listOf("carSize"),
-                "appointments" to listOf("car"),
-                "conversation_sessions" to listOf("car", "carSize"),
-                "conversation_preferences" to listOf("walkInOnly"),
+                "appointments" to listOf(
+                    "car", "pickupAtEpochMs", "deliveryAtEpochMs", "roundMinutes", "transportFeeCents", "address",
+                    "pickupNoticeAtEpochMs", "deliveryNoticeAtEpochMs",
+                ),
+                "conversation_sessions" to listOf("car", "carSize", "transport"),
+                "conversation_preferences" to listOf("walkInOnly", "transport"),
             )
             assertEquals(
-                "Migracao 16->17 nao pode mexer em tabelas/colunas; a 17->18 so acrescenta as do lava-jato",
-                schemaBefore.mapValues { (table, columns) -> columns + addedBy18[table].orEmpty() },
+                "Migracao 16->17 nao pode mexer em tabelas/colunas; a 17->18 e a 18->19 so acrescentam as do lava-jato",
+                schemaBefore.mapValues { (table, columns) -> columns + addedLater[table].orEmpty() },
                 readTablesAndColumns(writable),
             )
             assertEquals(AppointmentEntity("a1", "c1", "p1", "s1", start, end, "CONFIRMED", 3500L), db.dao().appointment("a1"))

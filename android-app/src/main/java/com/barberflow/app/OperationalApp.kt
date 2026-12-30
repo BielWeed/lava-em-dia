@@ -431,7 +431,8 @@ internal fun OperationalApp(
     val preferencesState: LoadedPreferences by remember(dataFlows, dbRetry) {
         safeDatabaseFlow(
             create = { dataFlows.conversationPreferences().distinctUntilChanged().map { LoadedPreferences(loaded = true, preferences = it) } },
-            onFailure = onDbFailure,
+            // Só esta leitura falhou: agenda e clientes seguem na tela, e quem precisa dela (busca e entrega) fica esperando.
+            onFailure = {},
         )
     }.collectAsState(initial = LoadedPreferences(loaded = false, preferences = null))
     var onboardingPrefsRef by remember(context) { mutableStateOf<SharedPreferences?>(null) }

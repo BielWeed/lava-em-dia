@@ -255,7 +255,7 @@ switch ($Modo) {
 Copy-Item -LiteralPath $manifesto -Destination $noCanal -Force
 Nativo 'git add falhou. Nada foi enviado' { git -C $canal add manifest.json }
 Nativo 'git commit falhou. Nada foi enviado' { git -C $canal commit --quiet -m $mensagem }
-Nativo 'o push falhou. Confira o canal (passo 6) e, se ele nao mudou, assine de novo. Nunca use --force' {
+Nativo 'o push falhou. Confira o canal (passo 7) e, se ele nao mudou, assine de novo. Nunca use --force' {
   git -C $canal push --quiet origin canal-atualizacao
 }
-Write-Host "Enviado. Confira no ar (passo 6)."
+Write-Host "Enviado. Confira no ar (passo 7)."

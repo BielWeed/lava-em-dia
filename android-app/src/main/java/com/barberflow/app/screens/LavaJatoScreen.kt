@@ -243,15 +243,20 @@ private fun HoursPage(db: AppDatabase, data: AppData, host: ScreenHost, back: ()
         SubHeader(title = "Dias e horários", onBack = leave, backEnabled = !host.busy)
         ScreenColumn {
             // As vagas são iguais: o painel edita a primeira, e a gravação copia para as outras.
-            TeamSchedulePanel(
-                db = db,
-                professionals = data.professionals.filter { it.id == bayId(1) },
-                zone = data.zone,
-                busy = host.busy,
-                execute = host.execute,
-                initialProfessionalId = bayId(1),
-                onUnsavedChangesChange = { dirty = it },
-            )
+            // Só monta com a vaga já lida do banco: montado antes (tela girada), ele trocava a vaga no mesmo quadro em que os
+            // horários chegavam, concluía que o horário em edição tinha sumido e apagava o rascunho e a pergunta aberta.
+            val bays = data.professionals.filter { it.id == bayId(1) }
+            if (bays.isNotEmpty()) {
+                TeamSchedulePanel(
+                    db = db,
+                    professionals = bays,
+                    zone = data.zone,
+                    busy = host.busy,
+                    execute = host.execute,
+                    initialProfessionalId = bayId(1),
+                    onUnsavedChangesChange = { dirty = it },
+                )
+            }
         }
     }
     if (asking) DiscardDialog(onStay = { asking = false }, onLeave = { asking = false; back() })

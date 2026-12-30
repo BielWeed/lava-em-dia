@@ -36,6 +36,10 @@ class ChaveDeVendaLavaEmDiaTest {
 
     @Test fun `so a chave de venda do Lava em Dia esta no app`() {
         assertEquals(setOf(KID), ActivationRuntime.publicKeys().keys)
+        // Impressão da chave conferida com um código emitido de verdade em 30/12/2026: trocar o conteúdo mantendo o nome deixaria
+        // todo código vendido sem funcionar.
+        val impressao = java.security.MessageDigest.getInstance("SHA-256").digest(ActivationRuntime.publicKeys().getValue(KID).encoded)
+        assertEquals("8e989b65e924a69a565563a146b8e1a170c724fa834fb565368fb3798aaa4a9d", impressao.joinToString("") { "%02x".format(it) })
     }
 
     @Test fun `codigo falso com o mesmo nome de chave e recusado`() {

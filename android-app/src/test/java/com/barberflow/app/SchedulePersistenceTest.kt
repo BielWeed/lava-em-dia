@@ -406,4 +406,28 @@ class SchedulePersistenceTest {
             TimeZone.setDefault(previousTimeZone)
         }
     }
+
+    @Test fun `folga em cima de busca ou entrega pergunta antes de salvar`() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Context>(), AppDatabase::class.java).build()
+        try {
+            val dao = db.dao()
+            fun at(hour: Int, minute: Int = 0) = LocalDateTime.of(2026, 9, 17, hour, minute).atZone(ZoneId.of("America/Sao_Paulo")).toInstant().toEpochMilli()
+            dao.saveSettings(BotSettingsEntity(paused = false))
+            PatioStore(db).setBayCount(1, at(0))
+            dao.saveClient(ClientEntity("c", "Marcos", ""))
+            dao.saveService(ServiceEntity("s", "Lavagem", 70, 7_000L))
+            dao.insertAppointment(
+                AppointmentEntity("a", "c", "vaga-1", "s", at(9), at(10, 10), "CONFIRMED", 7_000L,
+                    pickupAtEpochMs = at(8), deliveryAtEpochMs = at(17), roundMinutes = 60, address = "Rua A, 10"),
+            )
+            suspend fun block(from: Int, to: Int, now: Long) = saveTimeBlockCheckingConflicts(db, "vaga-1", at(from), at(to), "Folga", now)
+            assertEquals("entrega", ScheduleSaveResult.NeedsConfirmation(1), block(14, 18, at(0)))
+            assertEquals("busca", ScheduleSaveResult.NeedsConfirmation(1), block(7, 9, at(0)))
+            assertEquals("busca, lavagem e entrega são um carro só", ScheduleSaveResult.NeedsConfirmation(1), block(7, 18, at(0)))
+            assertEquals("a lavagem já começou e a entrega ainda não", ScheduleSaveResult.NeedsConfirmation(1), block(14, 18, at(11)))
+            assertEquals(0, dao.allTimeBlocks().size)
+            assertEquals("entre a lavagem e a entrega", ScheduleSaveResult.Saved, block(12, 14, at(0)))
+            assertEquals("a entrega já terminou", ScheduleSaveResult.Saved, block(17, 18, at(18, 30)))
+        } finally { db.close() }
+    }
 }

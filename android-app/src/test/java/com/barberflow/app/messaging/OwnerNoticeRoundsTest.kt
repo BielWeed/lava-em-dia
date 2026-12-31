@@ -47,4 +47,11 @@ class OwnerNoticeRoundsTest {
             BookingAlerts.text(notice(BookingChangeKind.CANCELLED, pickup = at("2027-01-07T08:00"), previous = previous)),
         )
     }
+
+    @Test fun `remarcar so a entrega diz a hora nova dela`() {
+        val noon = notice(BookingChangeKind.RESCHEDULED, pickup = at("2027-01-07T08:00"), delivery = at("2027-01-07T12:00"))
+        val evening = noon.copy(deliveryAtEpochMs = at("2027-01-07T17:00"))
+        assertEquals("Agora 07/01 às 09:00 · com busca às 08:00 e entrega às 17:00", BookingAlerts.text(evening))
+        assertTrue("a segunda mudança tem de tocar de novo", BookingAlerts.tagFor(noon) != BookingAlerts.tagFor(evening))
+    }
 }

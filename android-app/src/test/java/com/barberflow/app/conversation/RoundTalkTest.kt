@@ -95,4 +95,22 @@ class RoundTalkTest {
         assertEquals("R$ 70 (busca e entrega grátis)", roundPrice(7000, 0, Transport.BOTH))
         assertNull(roundPrice(0, 0, Transport.PICKUP))
     }
+
+    @Test fun `o numero do nome da rua nao e o da casa`() {
+        listOf("Rua 15 de Novembro, Centro", "Av. 9 de Julho", "Rua 7 de Setembro", "Rua 3", "R. 1º de Maio").forEach { assertFalse(it, hasHouseNumber(it)) }
+        listOf("Rua 15 de Novembro, 200", "Av 9 de Julho 1500", "Rua 3, 45", "Rua das Flores 123", "Rua 3 sem número", "Quadra 5 casa 3", "Centro 45")
+            .forEach { assertTrue(it, hasHouseNumber(it)) }
+    }
+
+    @Test fun `pergunta e hora com algarismo nao sao endereco`() {
+        listOf("pode ser às 10h?", "pode ser às 10h", "10:30", "às 10", "aceita em 2 vezes?").forEach { assertTrue(it, isNotAnAddress(it)) }
+        listOf("Rua das Flores, 123?", "Rua A, 10, depois das 18h", "apto 12, depois das 18h", "45?", "45", "Bloco 10", "Jardim América 10")
+            .forEach { assertFalse(it, isNotAnAddress(it)) }
+    }
+
+    @Test fun `corrigir quem leva o carro`() {
+        assertEquals(Transport.OWN, readTransport("na verdade eu levo", both))
+        assertEquals(Transport.PICKUP, readTransport("só a busca mesmo", both))
+        assertEquals(Transport.DELIVERY, readTransport("só a entrega", both))
+    }
 }

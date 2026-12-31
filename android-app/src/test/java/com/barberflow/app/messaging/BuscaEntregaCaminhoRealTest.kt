@@ -114,4 +114,98 @@ class BuscaEntregaCaminhoRealTest {
         val back = say("0")
         assertFalse("o 0 volta ao atendimento automático", back.isNullOrBlank())
     }
+
+    private suspend fun untilAddress() = has(say("oi", "1", "hb20 branco", "lavagem completa", "2", "1"), "Qual é o endereço?")
+
+    @Test fun `hora escrita antes de a pergunta do endereco sair nao vira endereco`() = runBlocking {
+        say("oi", "1", "hb20 branco", "lavagem completa", "2")
+        has(receive(event("1"), event("pode ser às 10h")), "Qual é o endereço?")
+        has(say("Rua das Flores, 123"), "*Endereço:* Rua das Flores, 123\n")
+    }
+
+    @Test fun `endereco inteiro antes de a pergunta sair continua valendo`() = runBlocking {
+        say("oi", "1", "hb20 branco", "lavagem completa", "2")
+        has(receive(event("1"), event("Rua das Flores, 123")), "*Endereço:* Rua das Flores, 123\n")
+    }
+
+    @Test fun `dia trocado logo depois do endereco nao e colado nele`() = runBlocking {
+        untilAddress()
+        val reply = receive(event("Rua das Flores, 123, Centro"), event("na verdade é na sexta"))
+        has(reply, "Qual dia pode ser?")
+        assertFalse(reply, "na verdade" in reply.orEmpty())
+        // O endereço não se perde.
+        has(say("2"), "sexta, 18/09/2026", "*Endereço:* Rua das Flores, 123, Centro\n")
+    }
+
+    @Test fun `so a busca logo depois do endereco nao segue cobrando a entrega`() = runBlocking {
+        untilAddress()
+        val reply = receive(event("Rua das Flores, 123, Centro"), event("só a busca mesmo"))
+        has(reply, "Como o carro vem e volta?")
+        assertFalse(reply, "só a busca mesmo" in reply.orEmpty())
+    }
+
+    @Test fun `referencia comprida apartamento e frase com nao entram no endereco`() = runBlocking {
+        untilAddress()
+        has(
+            receive(event("Rua das Flores, 123, Centro"), event("ao lado da padaria do João, portão azul de ferro")),
+            "Rua das Flores, 123, Centro, ao lado da padaria do João, portão azul de ferro",
+        )
+        say("0", "1", "1", "lavagem completa", "2", "1", "2")
+        has(receive(event("Rua Nova, 55"), event("302")), "Rua Nova, 55, 302")
+        say("0", "1", "1", "lavagem completa", "2", "1", "2")
+        has(receive(event("Rua Nova, 55"), event("o portão não tem campainha")), "Rua Nova, 55, o portão não tem campainha")
+    }
+
+    @Test fun `mudar a entrega com o carro no lava-jato chama o dono e diz por que`() = runBlocking {
+        say("oi", "1", "hb20 branco", "lavagem completa", "2", "1", "Rua A, 10", "1")
+        clock = Instant.parse("2026-09-17T14:00:00Z").toEpochMilli() // 11:00; a entrega é às 17:00
+        say("oi")
+        has(say("2"), "A entrega do seu carro está marcada para hoje, entre 17:00 e 18:00.", "Vou chamar o lava-jato", "número 0")
+        assertEquals("HUMAN", db.dao().conversation(chat)!!.step)
+        assertEquals("CONFIRMED", db.dao().upcoming("client", 0).single().status)
+    }
+
+    @Test fun `vocês buscam no segundo balao e respondido`() = runBlocking {
+        has(receive(event("oi"), event("vocês buscam?")), "Buscamos entre 08:00 e 09:00", "1️⃣ *Marcar lavagem*")
+        has(say("1"), "carro")
+    }
+
+    @Test fun `eu levo antes de a pergunta do dia sair tira a viagem`() = runBlocking {
+        say("oi", "1", "hb20 branco", "lavagem completa")
+        val reply = receive(event("2"), event("na verdade eu levo"))
+        has(reply, "Hoje 16/09")
+        assertFalse(reply, "Buscamos" in reply.orEmpty())
+    }
+
+    @Test fun `outro dia antes de a pergunta do endereco sair volta aos dias`() = runBlocking {
+        say("oi", "1", "hb20 branco", "lavagem completa", "2")
+        has(receive(event("1"), event("na verdade sexta")), "Qual dia pode ser?")
+    }
+
+    @Test fun `robo de outra loja que fala de busca desde a primeira mensagem para`() = runBlocking {
+        repeat(8) { say("Fazemos busca e entrega, peça aqui") }
+        assertEquals("HUMAN", db.dao().conversation(chat)!!.step)
+        assertTrue("respondeu ${fake.sent.size} vezes", fake.sent.size <= 5)
+    }
+
+    @Test fun `robo de outra loja para mesmo com horario marcado`() = runBlocking {
+        say("oi", "1", "hb20 branco", "lavagem completa", "2", "1", "Rua A, 10", "1")
+        val before = fake.sent.size
+        repeat(8) { say("Fazemos busca e entrega, peça aqui") }
+        assertEquals("HUMAN", db.dao().conversation(chat)!!.step)
+        assertTrue("respondeu ${fake.sent.size - before} vezes", fake.sent.size - before <= 5)
+    }
+
+    @Test fun `mudar o horario no segundo balao abre a lista`() = runBlocking {
+        say("oi", "1", "hb20 branco", "lavagem completa", "2", "1", "Rua A, 10", "1")
+        has(receive(event("menu"), event("quero mudar o horário da minha lavagem")), "Lavagem completa, HB20 branco")
+    }
+
+    @Test fun `robo de outra loja que fala em cancelar nao conversa sem fim`() = runBlocking {
+        say("oi", "1", "hb20 branco", "lavagem completa", "2", "1", "Rua A, 10", "1")
+        val before = fake.sent.size
+        repeat(8) { say("Olá! Para marcar, mudar ou cancelar o seu horário de atendimento conosco, digite uma das opções") }
+        assertEquals("HUMAN", db.dao().conversation(chat)!!.step)
+        assertTrue("respondeu ${fake.sent.size - before} vezes", fake.sent.size - before <= 5)
+    }
 }

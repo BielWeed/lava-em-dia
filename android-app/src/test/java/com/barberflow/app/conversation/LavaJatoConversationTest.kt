@@ -472,4 +472,76 @@ class LavaJatoConversationTest {
         assertEquals("quero a completa", withoutGreeting("quero a completa, obrigado"))
         listOf("opa, 1", "opa, sim", "opa", "completa", "bom dia").forEach { assertEquals(it, withoutGreeting(it)) }
     }
+
+    private suspend fun booked(client: String = "client", car: String = "hilux"): String =
+        listOf("oi", "1", car, "completa", "2", "1", "sim").map { send(it, client) }.last().bookingId!!
+
+    @Test fun `quem quer mudar ou cancelar pelo menu ve os horarios que tem`() = runBlocking {
+        val id = booked()
+        listOf(
+            "quero mudar o horário da minha lavagem", "preciso adiar a lavagem pra sexta", "quero trocar o horário da Hilux", "mudar",
+            "queria cancelar a lavagem da minha Hilux que está marcada pra amanhã às 9", "preciso cancelar a lavagem que marquei pra amanhã cedo",
+            "não vou poder ir amanhã levar o carro",
+        ).forEach { text ->
+            say("menu")
+            val list = say(text)
+            has(list, "1️⃣ Lavagem completa, Hilux, quinta, 17/09/2026 às 08:00")
+            hasNot(list, "Qual é o seu carro?", "O que vamos fazer?")
+        }
+        assertEquals("CONFIRMED", db.dao().appointment(id)!!.status)
+        assertEquals("só abriu a lista", 1, db.dao().upcoming("client", now).size)
+        // Primeira mensagem do dia seguinte, sem menu nenhum antes.
+        has(say("quero mudar o horário da minha lavagem", at = now + 3 * 3_600_000L), "Lavagem completa, Hilux")
+    }
+
+    @Test fun `logo depois de confirmar mudar ou desistir abre os horarios`() = runBlocking {
+        listOf("client" to "quero mudar pras 10h", "ana" to "não vou poder ir, quero cancelar", "leo" to "não vou conseguir ir").forEach { (client, text) ->
+            val id = booked(client)
+            val list = say(text, client)
+            has(list, "1️⃣ Lavagem completa, Hilux, quinta, 17/09/2026")
+            hasNot(list, "Tudo certo")
+            assertEquals("CONFIRMED", db.dao().appointment(id)!!.status)
+        }
+    }
+
+    @Test fun `trocar o carro e nao cancelar nao abrem os horarios`() = runBlocking {
+        booked()
+        listOf("quero trocar o carro", "não cancela não", "não quero cancelar", "quero lavar o carro").forEach {
+            say("menu")
+            hasNot(say(it), "17/09/2026")
+        }
+        say("oi", "ana")
+        has(say("quero mudar o horário da minha lavagem", "ana"), "Qual é o seu carro?") // sem horário marcado, segue como antes
+    }
+
+    @Test fun `dois veiculos na mesma frase pede um por vez`() = runBlocking {
+        say("oi")
+        val asked = say("Quero lavar meu Corolla e minha moto")
+        has(asked, "Qual é o seu carro?")
+        has(say("corolla e moto"), "Escreva *um* modelo de carro")
+    }
+
+    @Test fun `perguntar o preco de outro carro mostra os precos dele`() = runBlocking {
+        listOf("client" to "a completa da hilux", "ana" to "quanto é a lavagem da Hilux?", "leo" to "completa da hilux").forEach { (client, text) ->
+            say("oi", client); say("1", client); has(say("hb20", client), "R$ 70")
+            val list = say(text, client)
+            has(list, "Hilux (caminhonete)", "R$ 100 · 1h45")
+            hasNot(list, "R$ 70")
+        }
+        has(say("a completa da hilux", "leo"), "completa") // o mesmo carro continua escolhendo o serviço
+    }
+
+    @Test fun `servico com nome de carro continua escolhido pelo nome`() = runBlocking {
+        PatioStore(db).saveWash(null, "Lavagem de moto", listOf(SizePrice(CarSize.HATCH, 3000, 30)))
+        say("oi"); say("1"); say("hb20")
+        has(say("lavagem de moto"), "Hoje 16/09")
+    }
+
+    @Test fun `tamanho por escrito guarda o modelo ja dito`() = runBlocking {
+        say("oi"); say("1")
+        has(say("lifan 320 azul"), "*Lifan 320 azul*")
+        has(say("sedã"), "*Lifan 320 azul (sedã)*")
+        say("0"); say("1"); say("corsa prata")
+        has(say("é um corolla"), "*Corolla (sedã)*") // outro modelo escrito vale no lugar do primeiro
+    }
 }

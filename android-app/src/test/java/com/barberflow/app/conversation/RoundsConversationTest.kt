@@ -324,4 +324,98 @@ class RoundsConversationTest {
         has(upTo("3", "1"), "*É no mesmo endereço?*", "Rua A, 10")
         has(say("Rua Nova, 55"), "Rua Nova, 55", "*Pronto:*", "R$ 85")
     }
+
+    @Test fun `quem ja marcou e pergunta se buscam ve o horario que tem`() = runBlocking {
+        val booked = send(listOf("oi", "1", "hb20 branco", "lavagem completa", "1", "2", "1").onEach { send(it) }.let { "sim" })
+        assertTrue(transcript.toString(), booked.bookingId != null)
+        val after = say("vocês buscam?") // logo depois do "Horário confirmado"
+        has(after, "Sim! Buscamos entre", "Você já tem horário marcado", "Lavagem completa, HB20 branco", "17/09/2026", "2️⃣ *Ver, mudar ou cancelar*", "3️⃣ *Falar com o lava-jato*")
+        hasNot(after, "Marcar lavagem", "já foi concluída")
+        has(say("2"), "Lavagem completa, HB20 branco")
+        val fromMenu = upTo("menu", "vocês buscam?")
+        has(fromMenu, "Sim! Buscamos entre", "Você já tem horário marcado", "combinar busca ou entrega nele, fale com o lava-jato")
+        hasNot(fromMenu, "Marcar lavagem")
+        assertEquals(Step.HUMAN, send("3").session.step)
+        assertEquals(1, db.dao().upcoming("client", now).size)
+    }
+
+    @Test fun `quem ja tem a busca marcada nao e mandado combinar a busca`() = runBlocking {
+        upTo("oi", "1", "hb20 branco", "lavagem completa", "2", "1", "Rua A, 10", "1")
+        val answer = upTo("menu", "vocês buscam?")
+        has(answer, "Você já tem horário marcado", "busca às 08:00")
+        hasNot(answer, "combinar busca")
+    }
+
+    @Test fun `depois de cancelar a pergunta sobre a busca volta a oferecer marcar`() = runBlocking {
+        upTo("oi", "1", "hb20 branco", "lavagem completa", "2", "1", "Rua A, 10", "1", "quero cancelar", "1", "2", "1")
+        has(say("vocês buscam?"), "Sim! Buscamos entre", "1️⃣ *Marcar lavagem*")
+    }
+
+    private suspend fun askedAddress(client: String = "client") = has(upTo("oi", "1", "hb20 branco", "lavagem completa", "2", "1", client = client), "Qual é o endereço?")
+
+    @Test fun `pergunta ou hora na vez do endereco nao vira endereco`() = runBlocking {
+        askedAddress()
+        listOf("pode ser às 10h?", "pode ser às 10h", "aceita cartão em 2x?").forEach { has(say(it), "Qual é o endereço?") }
+        has(say("Rua das Flores"), "Qual é o número?")
+        has(say("pode ser às 10h?"), "Qual é o número?")
+        has(say("45"), "*Endereço:* Rua das Flores, 45\n")
+    }
+
+    @Test fun `eu levo na vez do endereco tira a busca e a taxa`() = runBlocking {
+        askedAddress()
+        val days = say("eu levo")
+        has(days, "Hoje 16/09")
+        val review = upTo("2", "1")
+        has(review, "R$ 70")
+        hasNot(review, "Busca", "Entrega", "Endereço", "R$ 100")
+        askedAddress("ana")
+        say("Rua das Flores", "ana")
+        has(say("na verdade eu levo o carro", "ana"), "Hoje 16/09")
+        askedAddress("leo")
+        has(say("não quero mais a busca", "leo"), "Como o carro vem e volta?")
+    }
+
+    @Test fun `quem ja leva o carro e quer so a entrega nao perde a entrega`() = runBlocking {
+        has(upTo("oi", "1", "hb20 branco", "lavagem completa", "4", "2", "1"), "Qual é o endereço?")
+        has(say("eu levo"), "Qual é o endereço?")
+        has(say("Rua A, 10"), "*Entrega:*", "entrega R$ 15")
+    }
+
+    @Test fun `rua com numero no nome ainda pergunta o numero da casa`() = runBlocking {
+        askedAddress()
+        has(say("Rua 15 de Novembro, Centro"), "Qual é o número?")
+        has(say("200"), "Rua 15 de Novembro, Centro, 200")
+    }
+
+    @Test fun `complemento com o resumo na tela entra no endereco`() = runBlocking {
+        askedAddress()
+        say("Rua das Flores, 123, Centro")
+        has(say("apto 302"), "📋 *Confira", "Rua das Flores, 123, Centro, apto 302", "1️⃣ *Confirmar*")
+        listOf("vou pensar", "achei meio caro").forEach { hasNot(say(it), it) }
+        assertEquals("Rua das Flores, 123, Centro, apto 302", db.dao().appointment(send("1").bookingId!!)!!.address)
+    }
+
+    @Test fun `com o carro no lava-jato mexer na entrega chama o dono`() = runBlocking {
+        val id = send(listOf("oi", "1", "hb20 branco", "lavagem completa", "2", "1", "Rua A, 10").onEach { send(it) }.let { "1" }).bookingId!!
+        val during = at(tomorrow, 11)
+        assertEquals(Step.HUMAN, send("quero remarcar", at = during).session.step)
+        assertEquals("CONFIRMED", db.dao().appointment(id)!!.status)
+        has(say("agendamentos", "ana", during), "não tem próximos horários")
+    }
+
+    @Test fun `entrega terminada nao chama o dono`() = runBlocking {
+        upTo("oi", "1", "hb20 branco", "lavagem completa", "2", "1", "Rua A, 10", "1")
+        has(say("agendamentos", at = at(tomorrow, 18, 30)), "não tem próximos horários")
+    }
+
+    @Test fun `a primeira mensagem perguntando da busca e respondida`() = runBlocking {
+        val first = say("Vocês buscam o carro?")
+        has(first, "Sim! Buscamos entre 08:00 e 09:00", "1️⃣ *Marcar lavagem*", "3️⃣ *Falar com o lava-jato*")
+        has(say("1"), "carro")
+        db.dao().saveClient(ClientEntity("novo", "Cliente WhatsApp", "", source = "whatsapp", nameConfirmed = false))
+        has(say("Vocês buscam o carro?", "novo"), "Sim! Buscamos entre 08:00 e 09:00", "nome")
+        has(say("vocês entregam?", "novo"), "entregamos entre 17:00 e 18:00", "nome")
+        has(say("Paulo", "novo"), "1️⃣ *Marcar lavagem*")
+        assertEquals("Paulo", db.dao().client("novo")!!.name)
+    }
 }

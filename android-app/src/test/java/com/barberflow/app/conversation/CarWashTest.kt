@@ -110,4 +110,35 @@ class CarWashTest {
         assertEquals("1h10", formatWashDuration(70))
         assertEquals("2h05", formatWashDuration(125))
     }
+
+    @Test fun `dois veiculos na mesma frase nunca viram um`() {
+        listOf(
+            "corolla e moto", "Quero lavar meu Corolla e minha moto", "hilux e um hatch", "duas hilux", "tenho duas Hilux pra lavar", "2 hilux", "fiesta e uma moto",
+            "duas motos",
+        ).forEach { assertEquals(it, CarReading.Unclear, readCar(it)) }
+        assertEquals(CarSize.SEDAN, known("onix sedan").size)
+        assertEquals(CarSize.SEDAN, known("onix preto sedan").size)
+        assertEquals(CarSize.CAMINHONETE, known("hilux duas portas").size)
+    }
+
+    @Test fun `hora nao gruda no carro e a placa fica inteira`() {
+        listOf("minha hilux amanhã 9h", "hilux hoje 14h", "hilux 10h30", "hilux 9hs", "hilux às 9horas").forEach { assertEquals(it, "Hilux", known(it).label) }
+        listOf("hilux placa ABC-1D23", "hilux placa ABC 1D23", "hilux abc1d23", "hilux ABC 1D23").forEach { assertEquals(it, "Hilux ABC1D23", known(it).label) }
+        listOf("gol ABC-1234", "gol placa abc 1234").forEach { assertEquals(it, "Gol ABC1234", known(it).label) }
+        assertEquals("Gol 2015", known("gol-2015").label)
+        assertEquals("Gol 2015", known("gol ano 2015").label)
+        assertEquals("Hilux", known("hilux das 1h30").label)
+    }
+
+    @Test fun `nome composto e um veiculo so`() {
+        listOf("cg titan 160", "CG 160 Fan", "cg fan", "YBR Factor 125", "XTZ Lander", "cg 150 titan").forEach { assertEquals(it, CarSize.MOTO, known(it).size) }
+        assertEquals("CG Titan 160 preta", known("cg titan 160 preta").label)
+        listOf("C3 Picasso", "C4 Picasso").forEach { assertEquals(it, CarReading.NeedsSize(it), readCar(it)) }
+        listOf("onix, hb20", "onix e hb20", "cg e biz").forEach { assertEquals(it, CarReading.Unclear, readCar(it)) }
+    }
+
+    @Test fun `pergunta e desistencia nao viram carro`() {
+        listOf("demora?", "demora", "dá pra esperar?", "deixa pra lá", "um momento", "tá pronto?", "tem estacionamento?").forEach { assertEquals(it, CarReading.Unclear, readCar(it)) }
+        assertEquals("HB20", known("lava hb20?").label)
+    }
 }

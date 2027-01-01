@@ -126,12 +126,18 @@ private val MODELS: Map<String, Model> = buildMap {
         "CG, CG 125, CG 150, CG 160, Titan, Titan 150, Titan 160, Fan 125, Fan 150, Fan 160, Biz, Biz 100, Biz 110, Biz 125, Pop 100, Pop 110, " +
             "Bros, Bros 160, XRE, XRE 190, XRE 300, Twister, CB 300, CB 500, CB 250, Hornet, Fazer 150, Fazer 250, Factor, Factor 125, " +
             "Factor 150, YBR, Lander, Crosser, NMAX, PCX, Burgman, MT-03, MT-07, MT-09, XJ6, Tenere, Harley, Intruder, Yes 125, " +
-            "Sahara, Sahara 300, Tornado, XTZ",
+            "Sahara, Sahara 300, Tornado, XTZ, " +
+            // O nome inteiro da mesma moto, como o dono dela escreve.
+            "CG Titan, CG Titan 125, CG Titan 150, CG Titan 160, CG 125 Titan, CG 150 Titan, CG 160 Titan, CG Fan, CG Fan 125, CG Fan 150, CG Fan 160, " +
+            "CG 125 Fan, CG 150 Fan, CG 160 Fan, CG Start, CG 160 Start, CG Cargo, CG 160 Cargo, NXR Bros, NXR 150 Bros, NXR 160 Bros, " +
+            "YBR Factor, YBR Factor 125, YBR Factor 150, YBR 125 Factor, YBR 150 Factor, XTZ Lander, XTZ Lander 250, XTZ 250 Lander, " +
+            "XTZ Crosser, XTZ Crosser 150, XTZ 150 Crosser, XTZ Tenere, XTZ Tenere 250, XTZ 250 Tenere, CB Twister, CB 250 Twister, CB 300 Twister, " +
+            "CB Hornet, CB 500 Hornet",
     )
     add(
         null,
         "Corsa, City, Cruze, Fiesta, Focus, Yaris, Etios, C4, Megane, Astra, Vectra, A3, Palio Weekend, Weekend, Parati, SpaceFox, " +
-            "Fielder, Doblo, Kombi, Fiorino, Kangoo, Partner, Idea, Meriva, Zafira, Livina, Grand Livina, Picasso, Xsara Picasso, Escort, " +
+            "Fielder, Doblo, Kombi, Fiorino, Kangoo, Partner, Idea, Meriva, Zafira, Livina, Grand Livina, Picasso, Xsara Picasso, C3 Picasso, C4 Picasso, Grand C4 Picasso, Escort, " +
             "Tiida, Elba, Quantum, Caravan, Ducato, Sprinter, Van",
     )
 }
@@ -154,7 +160,7 @@ private val LINKING = setOf(
     "meu", "minha", "meus", "minhas", "carro", "carrinho", "veiculo", "automovel", "modelo", "tenho", "seria", "sou", "to", "estou",
     "quero", "queria", "gostaria", "preciso", "vou", "lavar", "marcar", "agendar", "agora", "la", "tipo", "ser", "aqui", "por", "favor",
     "voces", "vcs", "voce", "vc", "atendem", "atende", "lavam", "lava", "fazem", "oi", "ola", "bom", "boa", "dia", "tarde", "noite",
-    "dessa", "desta", "vez", "hoje", "amanha", "porte", "tamanho", "ano", "cor", "marca", "acho", "portas",
+    "dessa", "desta", "vez", "hoje", "amanha", "porte", "tamanho", "ano", "cor", "marca", "acho", "portas", "placa",
 )
 
 /** Sozinhas não são carro nenhum. Com um modelo conhecido na frase, não atrapalham. */
@@ -167,6 +173,7 @@ private val NOT_A_CAR = setOf(
     "sair", "nada", "nenhum", "nenhuma", "sei", "outro", "outra", "qualquer", "tanto", "faz", "depende", "varios", "dois", "duas", "tres",
     "carros", "manha", "segunda", "terca", "quarta", "quinta", "sexta", "sabado", "domingo", "semana", "feira", "kkk", "kkkk", "rs", "ah",
     "ta", "opa", "eai", "ai", "mais", "muito", "sujo", "suja", "barro", "trabalho", "casa", "esposa", "marido", "mae", "pai", "mesmo", "mesma",
+    "demora", "demorar", "esperar", "espera", "deixa", "momento", "pronto", "hora", "horas", "minuto", "minutos",
 )
 private val REFUSED = setOf("nao", "nem", "nunca", "menos", "exceto")
 private const val MAX_UNKNOWN_WORDS = 3
@@ -196,20 +203,66 @@ private fun pieces(words: List<String>): List<Piece> {
     return if (named) found.map { if (it.model != null && it.isNumber) Piece(it.words) else it } else found
 }
 
+/** "9h", "10h30", "9hs": a hora pedida não é ano nem placa. */
+private val HOUR_WORD = Regex("\\d{1,2}h(\\d{2}|rs?|s|oras?)?")
+private val SPLIT_PLATE = Regex("\\b(placa\\s+)?([a-z]{3})(\\s*-\\s*|\\s+)(\\d[a-z0-9]\\d{2})\\b")
+
+/** "ABC-1D23" e "ABC 1D23" viram uma palavra só. "Gol-2015" e "das 1h30" não são placa. */
+private fun joinPlates(plainText: String): String = SPLIT_PLATE.replace(plainText) { found ->
+    val (label, letters, between, numbers) = found.destructured
+    val year = numbers.all(Char::isDigit)
+    val isPlate = label.isNotEmpty() || !HOUR_WORD.matches(numbers) &&
+        (!year || '-' in between && letters !in MODELS && letters !in BRANDS && letters !in SIZE_WORDS && letters !in LINKING)
+    if (isPlate) "$label$letters$numbers" else found.value
+}
+
+private val HOW_MANY = setOf("dois", "duas", "tres", "2", "3")
+
+/**
+ * "Corolla e moto", "Hilux e um hatch", "duas Hilux": mais de um veículo na frase. "Onix preto sedan" é um só: entre o modelo e o
+ * tamanho só há cor, marca ou ano. O "e" não serve de sinal, porque "é" sem acento também vira "e".
+ */
+private fun moreThanOne(parts: List<Piece>): Boolean {
+    fun isCar(piece: Piece) = piece.model != null || piece.size != null
+    if (parts.zipWithNext().any { (before, after) -> before.word in HOW_MANY && before.model == null && isCar(after) }) return true
+    val model = parts.indexOfFirst { it.model != null }
+    val size = parts.indexOfFirst { it.size != null }
+    if (model < 0 || size < 0) return false
+    val usual = parts[model].model?.size
+    val said = parts[size].size
+    if ((usual == CarSize.MOTO) != (said == CarSize.MOTO)) return true
+    if (usual == null || usual == said) return false
+    return parts.subList(minOf(model, size) + 1, maxOf(model, size)).any { it.word !in COLORS && it.word !in BRANDS && !it.isNumber }
+}
+
+/** O texto diz o modelo, e não só o tamanho? */
+internal fun namesAModel(text: String): Boolean = pieces(plainWords(text)).any { it.model != null }
+
+/** [text] fala de um carro diferente de [current]: outro tamanho ou outro modelo. */
+internal fun otherCar(text: String, current: Car): Car? {
+    val said = (readCar(text) as? CarReading.Known)?.car ?: return null
+    fun models(value: String) = pieces(plainWords(value)).mapNotNull { it.model?.display }.toSet()
+    return said.takeIf { it.size != current.size || !models(current.label).containsAll(models(it.label)) }
+}
+
+/** "Lavagem de moto" é um serviço, mesmo com nome de carro dentro. */
+internal fun namesThisWash(text: String, name: String): Boolean = plainWords(text).containsAll(plainWords(name)) && readCar(name) is CarReading.Known
+
 /** Lê o carro escrito pelo cliente. Nunca escolhe entre dois; o que não conhece vira pergunta. */
 internal fun readCar(text: String): CarReading {
     if ('\n' in text.trim() || text.length > 120 || REFUSAL_SIGNS.any { it in text }) return CarReading.Unclear
-    val words = plainWords(text)
+    val words = joinPlates(plain(text)).split(NOT_WORD).filter { it.isNotEmpty() }
     if (words.isEmpty() || words.any { it in REFUSED } || "ou" in words) return CarReading.Unclear
     val parts = pieces(words)
     val models = parts.mapNotNull { it.model }.distinctBy { it.display }
     val sizes = parts.mapNotNull { it.size }.distinct()
-    if (models.size > 1 || sizes.size > 1) return CarReading.Unclear
+    if (models.size > 1 || sizes.size > 1 || moreThanOne(parts)) return CarReading.Unclear
     val model = models.singleOrNull()
     val said = sizes.singleOrNull()
     val loose = parts.filter { it.model == null && it.size == null }.map { it.word }
-        .filter { it !in LINKING && !(it.length <= 2 && it.all(Char::isDigit)) }
+        .filter { it !in LINKING && !(it.length <= 2 && it.all(Char::isDigit)) && !HOUR_WORD.matches(it) }
     if (model == null && said == null) {
+        if ('?' in text) return CarReading.Unclear
         val named = loose.filter { it !in COLORS }
         if (named.isEmpty() || named.size > MAX_UNKNOWN_WORDS || named.any { it in NOT_A_CAR }) return CarReading.Unclear
         if (named.none { word -> word.count(Char::isLetter) >= 2 }) return CarReading.Unclear

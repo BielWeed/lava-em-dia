@@ -78,7 +78,7 @@ private fun spoken(text: String): List<String> =
 /** Palavras que não dizem quem faz a viagem. */
 private val FILLER = setOf(
     "por", "favor", "pf", "pfv", "entao", "prefiro", "quero", "queria", "gostaria", "que", "o", "meu", "carro", "a", "de", "do", "ai", "la", "mesmo", "ok",
-    "aqui", "em", "casa", "obrigado", "obrigada", "obg", "claro",
+    "aqui", "em", "casa", "obrigado", "obrigada", "obg", "claro", "na", "verdade", "melhor", "alias",
 )
 private val SAME_WORD = mapOf(
     "vcs" to "voces", "vc" to "voces", "voce" to "voces", "ces" to "voces", "busquem" to "buscam", "entreguem" to "entregam", "tras" to "traz",
@@ -90,10 +90,11 @@ private val SAYS_BOTH = setOf(
 )
 private val SAYS_PICKUP = setOf(
     "voces buscam", "buscam", "podem buscar", "voces podem buscar", "venham buscar", "vem buscar", "podem vir buscar", "voces buscam eu retiro",
-    "voces buscam e eu retiro", "so voces buscam", "voces so buscam",
+    "voces buscam e eu retiro", "so voces buscam", "voces so buscam", "so busca", "so buscar",
 )
 private val SAYS_DELIVERY = setOf(
-    "voces entregam", "entregam", "podem entregar", "voces podem entregar", "eu levo voces entregam", "eu levo e voces entregam", "voces so entregam",
+    "voces entregam", "entregam", "podem entregar", "voces podem entregar", "eu levo voces entregam", "eu levo e voces entregam", "voces so entregam", "so entrega",
+    "so entregar",
 )
 private val SAYS_OWN = setOf(
     "eu levo", "levo", "levo eu", "eu levo e retiro", "eu levo e eu retiro", "eu levo e busco", "eu levo e eu busco", "eu levo eu retiro", "nao precisa",
@@ -169,23 +170,93 @@ internal fun cleanAddress(text: String): String {
 
 internal fun joinAddress(address: String, more: String): String = cleanAddress(if (address.isBlank()) more else "$address, $more")
 
-/** Palavras de quem mudou de assunto na pergunta do endereço. */
-private val OFF_TOPIC = setOf("quanto", "quando", "aceita", "aceitam", "pix", "cancelar", "cancela", "desisto", "desisti", "atendente")
-
-/** Sem número nenhum e com cara de pergunta, desistência ou cortesia: não é endereço. */
-internal fun isNotAnAddress(text: String): Boolean = text.none(Char::isDigit) &&
-    ('?' in text || isClearYes(text) || isPlainNo(text) || smallTalk(text) != null || isAppointmentCommand(text) || spoken(text).any { it in OFF_TOPIC })
-
-private val ADDRESS_IN_MESSAGE = Regex("(\\*Endereço:\\* |\\*É no mesmo endereço\\?\\*\\n)[^\\n]*")
-
-/** O resumo já enviado, sem o endereço. */
-internal fun withoutAddress(message: String): String = ADDRESS_IN_MESSAGE.replace(message, "$1(endereço apagado)")
-
 private val WEEKDAY_WORDS = mapOf(
     "segunda" to 1, "seg" to 1, "terca" to 2, "ter" to 2, "quarta" to 3, "qua" to 3, "quinta" to 4, "qui" to 4,
     "sexta" to 5, "sex" to 5, "sabado" to 6, "sab" to 6, "domingo" to 7, "dom" to 7,
 )
 private val DAY_FILLER = setOf("na", "no", "pode", "ser", "feira", "dia", "quero", "de", "por", "favor", "sim", "a", "para", "pra", "entao")
+
+/** Palavras de quem mudou de assunto na pergunta do endereço. */
+private val OFF_TOPIC = setOf("quanto", "quando", "aceita", "aceitam", "pix", "cancelar", "cancela", "desisto", "desisti", "atendente")
+
+/** "10h", "às 10", "10:30": hora, não número de casa. */
+private val CLOCK = Regex("\\b\\d{1,2}(:\\d{2}|\\s*(horas?|hrs?|hs?)(\\d{2})?\\b)|(?:^|\\s)[aà]s\\s+\\d{1,2}\\b", RegexOption.IGNORE_CASE)
+
+/**
+ * Com cara de pergunta, hora, desistência ou cortesia: não é endereço. Quem escreveu o nome da rua junto do número deu o endereço,
+ * mesmo com "?" ou hora no meio.
+ */
+internal fun isNotAnAddress(text: String): Boolean {
+    if (text.any(Char::isDigit)) {
+        if (spoken(text).any { it in STREET_WORDS }) return false
+        return '?' in text && hasStreet(text) || CLOCK.containsMatchIn(text) && CLOCK.replace(text, " ").none(Char::isDigit)
+    }
+    return '?' in text || isClearYes(text) || isPlainNo(text) || smallTalk(text) != null || isAppointmentCommand(text) || spoken(text).any { it in OFF_TOPIC }
+}
+
+/** O que o cliente mudou quando já se falava do endereço ou do resumo. */
+internal enum class RoundChange {
+    /** Ele mesmo leva e retira. */
+    OWN,
+    /** Outra combinação de busca e entrega: pergunta de novo, com os preços. */
+    TRIPS,
+    DAY,
+}
+
+private val TRIP_WORDS = setOf("busca", "buscar", "buscam", "busquem", "entrega", "entregar", "entregam", "entreguem", "levo", "levar", "deixo", "trago", "leva", "traz")
+private val DAY_WORDS = WEEKDAY_WORDS.keys + setOf("hoje", "amanha")
+private val DAY_CHANGE_WORDS = DAY_WORDS + DAY_FILLER + setOf("verdade", "e", "melhor", "alias", "so", "mudar", "muda", "trocar", "troca", "proxima", "que", "vem", "prefiro")
+
+/** "Na verdade eu levo", "só a busca mesmo", "é na sexta": mudança do pedido, só quando a frase inteira é isso. */
+internal fun roundChange(text: String, kind: Transport, settings: RoundSettings): RoundChange? {
+    val words = spoken(text)
+    if ('?' in text || words.any { it in STREET_WORDS }) return null
+    if (words.any { it in DAY_WORDS } && words.all { it in DAY_CHANGE_WORDS }) return RoundChange.DAY
+    if (words.none { it in TRIP_WORDS }) return null
+    val wanted = readTransport(text, settings)
+    return when {
+        // Quem já leva o carro e quer só a entrega não está desistindo dela ao dizer "eu levo".
+        wanted == Transport.OWN -> if (kind.pickup) RoundChange.OWN else null
+        wanted != null -> RoundChange.TRIPS.takeIf { wanted != kind }
+        else -> RoundChange.TRIPS.takeIf { words.size <= 8 && "nao" in words && words.any { it in REFUSABLE } && words.any { it in REFUSING } }
+    }
+}
+
+/** "Eu levo" de quem já levava: responde a uma pergunta anterior, não é o endereço. */
+internal fun repeatsTransport(text: String, settings: RoundSettings): Boolean =
+    spoken(text).any { it in TRIP_WORDS } && readTransport(text, settings) != null
+
+private val REFUSABLE = setOf("busca", "buscar", "busquem", "entrega", "entregar", "entreguem")
+private val REFUSING = setOf("quero", "precisa", "preciso", "mais")
+
+/** Palavras que só completam um endereço. */
+private val COMPLEMENT_WORDS = setOf(
+    "apto", "ap", "apt", "apartamento", "bloco", "portao", "porteiro", "portaria", "interfone", "campainha", "lado", "frente", "esquina", "perto", "proximo",
+    "fundos", "andar", "torre", "sobrado", "predio", "atras", "referencia", "bairro",
+)
+/** Palavras que mudam o pedido em vez de completar o endereço. */
+private val CHANGE_WORDS = setOf("quero", "muda", "mudar", "horario", "cancelar", "cancela", "confirmar", "desisto", "desisti")
+private val NOT_ADDRESS = CHANGE_WORDS + DAY_WORDS + setOf(
+    "nao", "hora", "dia", "outro", "outra", "verdade", "so", "busca", "entrega", "retiro", "levo",
+)
+
+/**
+ * [text] completa o endereço de um pedido pronto ("Centro", "302", "ao lado da padaria, portão azul")? Com o resumo já na tela
+ * ([shown]) só vale o que não pode ser outra coisa: "vou pensar" não é endereço, e "302" sozinho pode ser engano.
+ */
+internal fun completesAddress(text: String, shown: Boolean): Boolean {
+    val words = spoken(text)
+    if ('?' in text || text.length > MAX_ADDRESS_LENGTH || isClearYes(text) || smallTalk(text) != null || isNotAnAddress(text)) return false
+    if (words.any { it in COMPLEMENT_WORDS }) return words.none { it in CHANGE_WORDS } && !(shown && startsLikeStreet(text))
+    if (shown) return false
+    if (hasLetterOrDigit(text) && text.none(Char::isLetter)) return (menuOptionNumber(text) ?: 0) >= 10
+    return words.size <= 8 && text.any(Char::isLetter) && words.none { it in NOT_ADDRESS }
+}
+
+private val ADDRESS_IN_MESSAGE = Regex("(\\*Endereço:\\* |\\*É no mesmo endereço\\?\\*\\n)[^\\n]*")
+
+/** O resumo já enviado, sem o endereço. */
+internal fun withoutAddress(message: String): String = ADDRESS_IN_MESSAGE.replace(message, "$1(endereço apagado)")
 
 /** "Sexta", "amanhã" ou "pode ser no sábado" num menu de dias: só quando a frase é só isso e o dia está na lista. */
 internal fun MenuSnapshot.writtenDay(text: String, today: LocalDate): MenuChoice? {
@@ -205,8 +276,15 @@ internal fun hasStreet(text: String): Boolean = text.count(Char::isLetter) >= 3
 
 internal fun saysWithoutNumber(text: String): Boolean = spoken(text).joinToString(" ") in WITHOUT_NUMBER
 
-internal fun hasHouseNumber(address: String): Boolean =
-    address.any(Char::isDigit) || " ${spoken(address).joinToString(" ")} ".let { " sem numero " in it || " s n " in it }
+/** Ruas que têm número no nome. */
+private val NUMBERED_STREETS = setOf("rua", "r", "av", "avenida", "travessa", "alameda", "praca", "beco", "viela")
+
+/** O 15 de "Rua 15 de Novembro" é o nome da rua, não o número da casa. */
+internal fun hasHouseNumber(address: String): Boolean {
+    val words = spoken(address)
+    return words.indices.any { words[it].any(Char::isDigit) && words.getOrNull(it - 1) !in NUMBERED_STREETS } ||
+        " ${words.joinToString(" ")} ".let { " sem numero " in it || " s n " in it }
+}
 
 /** "Rua das Flores, 123" escrito de novo na pergunta do número troca o endereço inteiro. */
 internal fun startsLikeStreet(text: String): Boolean = spoken(text).let { it.size >= 2 && it.first() in STREET_WORDS }
@@ -335,6 +413,11 @@ internal fun keyReminder(kind: Transport, withEmojis: Boolean): String = sign(KE
     Transport.DELIVERY -> "Alguém precisa estar no local para receber a chave."
     else -> "Alguém precisa estar no local para entregar e receber a chave."
 }
+
+/** O carro está no lava-jato e a entrega ainda vai acontecer: mudar é conversa com o dono. [day] é "hoje" ou vazio. */
+internal fun deliveryIsSet(minute: Int, trip: Int, day: String): String =
+    "A entrega do seu carro está marcada para ${if (day.isEmpty()) "" else "$day, "}${roundInterval(minute, trip)}. " +
+        "Vou chamar o lava-jato para falar com você. Se quiser voltar ao atendimento automático, é só mandar o número 0."
 
 internal const val PICKUP_IS_CLOSE =
     "A busca do seu carro já está perto. Vou chamar o lava-jato para falar com você. Se quiser voltar ao atendimento automático, é só mandar o número 0."

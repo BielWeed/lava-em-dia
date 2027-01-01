@@ -92,6 +92,17 @@ internal suspend fun futureAppointmentsSharing(dao: BarberDao, professional: Str
     if (!isBay(professional)) dao.futureConfirmedAppointmentsForProfessional(professional, nowEpochMs)
     else dao.futureConfirmedAppointmentsWithPrefix(BAY_ID_PREFIX, nowEpochMs).map { it.copy(professionalId = professional) }
 
+/** Carros com busca ou entrega que ainda vai acontecer dentro de [start]..[end], mesmo que a lavagem já tenha começado. */
+internal suspend fun roundsTouching(dao: BarberDao, professional: String, start: Long, end: Long, nowEpochMs: Long): List<AppointmentEntity> {
+    if (!isBay(professional)) return emptyList()
+    return dao.confirmedTouching(start, end).filter { booking ->
+        isBay(booking.professionalId) && listOf(booking.pickupAtEpochMs, booking.deliveryAtEpochMs).any { at ->
+            val until = at + booking.roundMinutes * 60_000L
+            at > 0 && at < end && until > start && until > nowEpochMs
+        }
+    }
+}
+
 internal suspend fun removeTimeBlock(db: AppDatabase, block: TimeBlockEntity) = db.withTransaction {
     db.dao().deleteTimeBlock(block.id)
     mirrorBays(db.dao(), block.professionalId)

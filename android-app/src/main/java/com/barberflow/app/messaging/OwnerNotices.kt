@@ -272,7 +272,7 @@ internal object OwnerNoticeDelivery {
 /**
  * Aviso no celular quando o robô marca, cancela ou remarca um horário (plano aprovado 18/12/2026).
  *
- * - Canal `agenda_robo`, id 7106, uma notificação por TIPO de evento: `novo:<id>`, `cancelado:<id>`, `remarcado:<id>:<novoInicio>`
+ * - Canal `agenda_robo`, id 7106, uma notificação por TIPO de evento: `novo:<id>`, `cancelado:<id>`, `remarcado:<id>:<novoInicio>[:<busca>][:<entrega>]`
  *   (um não apaga o outro; o mesmo evento repetido substitui a si mesmo e não toca de novo).
  * - Toque abre o app em Hoje. Na tela bloqueada só aparece a versão genérica, sem nome.
  * - Nunca lança: sem permissão ou com erro do sistema, não posta e segue.
@@ -357,7 +357,9 @@ internal class BookingAlerts(
         fun tagFor(notice: BookingNotice): String = when (notice.kind) {
             BookingChangeKind.BOOKED -> "novo:${notice.appointmentId}"
             BookingChangeKind.CANCELLED -> "cancelado:${notice.appointmentId}"
-            BookingChangeKind.RESCHEDULED -> "remarcado:${notice.appointmentId}:${notice.startsAtEpochMs}"
+            // Só a busca ou a entrega pode ter mudado: ela entra na etiqueta, senão o aviso novo troca o texto do antigo sem tocar.
+            BookingChangeKind.RESCHEDULED -> "remarcado:${notice.appointmentId}:${notice.startsAtEpochMs}" +
+                listOf(notice.pickupAtEpochMs, notice.deliveryAtEpochMs).filter { it > 0L }.joinToString("") { ":$it" }
         }
 
         fun title(kind: BookingChangeKind, clientName: String): String =
@@ -385,6 +387,8 @@ internal class BookingAlerts(
             fun time(epochMs: Long): String = Instant.ofEpochMilli(epochMs).atZone(notice.zone).format(TIME_FORMATTER)
             // Quem precisa sair para buscar é o dono: o aviso diz a que horas. Só com entrega, a hora de levar.
             val trip = when {
+                notice.kind == BookingChangeKind.RESCHEDULED && notice.pickupAtEpochMs > 0L && notice.deliveryAtEpochMs > 0L ->
+                    " · com busca às ${time(notice.pickupAtEpochMs)} e entrega às ${time(notice.deliveryAtEpochMs)}"
                 notice.pickupAtEpochMs > 0L -> " · com busca às ${time(notice.pickupAtEpochMs)}"
                 notice.deliveryAtEpochMs > 0L -> " · com entrega às ${time(notice.deliveryAtEpochMs)}"
                 else -> ""

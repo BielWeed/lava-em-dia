@@ -46,6 +46,31 @@ internal fun isAppointmentCommand(text: String): Boolean {
     return words.size <= MAX_SEARCH_WORDS && words.any { it in APPOINTMENT_COMMANDS }
 }
 
+private val MOVES_BOOKING = APPOINTMENT_COMMANDS + setOf("adiar", "adia", "antecipar", "antecipa")
+/** Sozinhas podem ser outra coisa ("trocar o carro"): só valem junto de [BOOKING_WORDS], de uma hora ou da frase curta. */
+private val MAY_MOVE_BOOKING = setOf("mudar", "muda", "trocar", "troca", "alterar", "altera")
+private val BOOKING_WORDS = setOf(
+    "horario", "hora", "horas", "lavagem", "agendamento", "marcacao", "marcado", "marcada", "marquei", "dia", "data", "hoje", "amanha", "manha", "tarde",
+    "segunda", "terca", "quarta", "quinta", "sexta", "sabado", "domingo",
+)
+private val ONLY_ASKING = setOf("quero", "queria", "preciso", "gostaria", "de", "eu", "por", "favor")
+private val CANNOT_COME = Regex(" nao (vou|vai|posso|consigo|poderei|conseguirei)( mais)?( (poder|conseguir|dar))?( mais)? (ir|dar|comparecer|levar|aparecer|poder|conseguir)\\b")
+private val WILL_NOT_MOVE = Regex(" nao( \\w+)? (${(MOVES_BOOKING + MAY_MOVE_BOOKING).joinToString("|")})\\b")
+
+/**
+ * "Quero mudar o horário da minha lavagem", "não vou poder ir": quem já tem horário fala dele. Frase de qualquer tamanho; quem
+ * chama só abre a lista de horários, e só para cliente que tem algum.
+ */
+internal fun asksToChangeBooking(text: String): Boolean {
+    val words = writtenWords(text)
+    val said = " " + words.joinToString(" ")
+    if (CANNOT_COME.containsMatchIn(said)) return true
+    if (WILL_NOT_MOVE.containsMatchIn(said)) return false
+    if (words.any { it in MOVES_BOOKING }) return true
+    return words.any { it in MAY_MOVE_BOOKING } &&
+        (words.any { it in BOOKING_WORDS || it.any(Char::isDigit) } || words.all { it in MAY_MOVE_BOOKING || it in ONLY_ASKING })
+}
+
 /** Procura [text] em [names] (id e nome); com [nicknames], o começo do nome também serve. Nulo = o texto não é uma busca (número, "sim", recusa, frase longa, só palavras de apoio). */
 internal fun searchCatalog(
     text: String,

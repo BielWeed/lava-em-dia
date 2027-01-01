@@ -217,8 +217,9 @@ suspend fun saveTimeBlockCheckingConflicts(
         "Já existe um bloqueio nesse período."
     }
     if (!force) {
-        val affected = com.barberflow.app.data.futureAppointmentsSharing(dao, professional, nowEpochMs)
-            .count { it.startsAtEpochMs < endsAtEpochMs && it.endsAtEpochMs > startsAtEpochMs }
+        val washes = com.barberflow.app.data.futureAppointmentsSharing(dao, professional, nowEpochMs)
+            .filter { it.startsAtEpochMs < endsAtEpochMs && it.endsAtEpochMs > startsAtEpochMs }
+        val affected = (washes + com.barberflow.app.data.roundsTouching(dao, professional, startsAtEpochMs, endsAtEpochMs, nowEpochMs)).map { it.id }.toSet().size
         if (affected > 0) {
             return@withTransaction ScheduleSaveResult.NeedsConfirmation(affected)
         }

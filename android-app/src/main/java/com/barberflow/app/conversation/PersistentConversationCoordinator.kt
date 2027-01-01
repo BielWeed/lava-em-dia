@@ -419,11 +419,14 @@ class PersistentConversationCoordinator(
         if (!client.nameConfirmed) {
             val normalized = normalize(text)
             val attendant = attendantCommand(normalized)
+            // "Vocês buscam?" é das primeiras dúvidas: a resposta vai junto com a pergunta do nome.
+            val aboutRounds = asksAboutRounds(text) && offersRounds()
             // Engole enquanto a pergunta do nome DESTA sessão/cliente ainda não chegou ao cliente, ou enquanto há um
             // "não entendi" na fila e o balão seguinte também não é nome: o nome válido continua passando.
             if (pendingPrompt != null &&
                 current.step == Step.ASK_NAME &&
                 attendant == null &&
+                !aboutRounds &&
                 (!nameQuestionReachedClient(conversationId, clientId, bookingKey) || parseClientName(text) == null)
             ) {
                 return@withTransaction ProcessResult(
@@ -438,6 +441,12 @@ class PersistentConversationCoordinator(
             val transition = when {
                 attendant != null ->
                     engine.handle(current, attendant)
+                aboutRounds && operational && handoffOnUnrecognized && !timedOut -> engine.handle(current, "atendente").copy(unrecognizedInput = true)
+                aboutRounds && current.step == Step.ASK_NAME && !timedOut -> Transition(
+                    Session(step = Step.ASK_NAME),
+                    joinBlocks(roundsAnswer(text, rounds(), withEmojis), "Qual é o seu *nome*?"),
+                    unrecognizedInput = true,
+                )
                 current.step == Step.ASK_NAME &&
                     !expired &&
                     (!preservePendingPrompt || nameQuestionReachedClient(conversationId, clientId, bookingKey)) -> {
@@ -478,8 +487,9 @@ class PersistentConversationCoordinator(
                     db.menus().delete(conversationId)
                     Transition(
                         Session(step = Step.ASK_NAME),
-                        "Antes de começarmos, qual é o seu *nome*?",
+                        joinBlocks(if (aboutRounds) roundsAnswer(text, rounds(), withEmojis) else "", "Antes de começarmos, qual é o seu *nome*?"),
                         messageKey = "greeting",
+                        unrecognizedInput = aboutRounds && !timedOut,
                     )
                 }
             }
@@ -543,7 +553,7 @@ class PersistentConversationCoordinator(
         val clearYes = isClearYes(text) &&
             (!preservePendingPrompt || answersShownMessage(conversationId, initialMenu?.rebuiltOutboxId, sentAt))
         if (pendingPrompt != null) {
-            if (!isEffectiveInputForCurrentStep(conversationId, current, text, normalizedInput, initialMenu, menusOnly, zone, clearYes, now)) {
+            if (!isEffectiveInputForCurrentStep(conversationId, clientId, current, text, normalizedInput, initialMenu, menusOnly, zone, clearYes, now)) {
                 return@withTransaction ProcessResult(
                     session = current,
                     reply = null,
@@ -575,7 +585,7 @@ class PersistentConversationCoordinator(
         else smallTalk(text)?.takeIf { it == SmallTalk.THANKS || it == SmallTalk.BYE }
         val action = when {
             restart || greeted != null || thanksAfterPrices != null -> null
-            timedOut -> if (normalizedInput in APPOINTMENTS_COMMANDS || (isAppointmentCommand(text) && usesBays())) {
+            timedOut -> if (normalizedInput in APPOINTMENTS_COMMANDS || (isAppointmentCommand(text) && usesBays()) || movesOwnBooking(current, initialMenu, text, clientId, now)) {
                 appointmentsMenu(conversationId, clientId, now, menusOnly, zone = zone)
             } else {
                 null
@@ -596,8 +606,9 @@ class PersistentConversationCoordinator(
                 actionTransition(current, unread, clientId, now, conversationId, menusOnly, engine, menuUndelivered, zone)
                     ?: validatedTransition(current, unread, now, engine, conversationId, clientId, menusOnly, withEmojis, menuUndelivered, zone, clearYes = false)
             }
-            expired -> mainMenu(conversationId, now, engine).let { it.copy(messageKey = "expired") }
+            expired -> openingMenu(conversationId, clientId, now, engine, text, countsAsUnread = false).let { if (it.messageKey == null) it else it.copy(messageKey = "expired") }
             else -> validatedTransition(current, text, now, engine, conversationId, clientId, menusOnly, withEmojis, menuUndelivered, zone, clearYes)
+                .let { if (timedOut && it.unrecognizedInput && asksAboutRounds(text)) it.copy(unrecognizedInput = false) else it }
         }
         if (!timedOut && !restart && wasComplete && transition.session.step != Step.COMPLETE) {
             bookingKey = UUID.randomUUID().toString()
@@ -850,6 +861,7 @@ class PersistentConversationCoordinator(
      */
     private suspend fun isEffectiveInputForCurrentStep(
         conversationId: String,
+        clientId: String,
         current: Session,
         text: String,
         input: String,
@@ -863,6 +875,7 @@ class PersistentConversationCoordinator(
         if (attendantCommand(input) != null || input in setOf("menu", "reiniciar", "voltar", "agendamentos", "meus agendamentos", "consultar")) {
             return true
         }
+        if (movesOwnBooking(current, menu, text, clientId, now)) return true
         if (menusOnly && optionNumber == 0) return true
         if (menu?.kind == "APPOINTMENTS") {
             if (!rebuiltMenuReachedClient(conversationId, menu)) return false
@@ -878,7 +891,7 @@ class PersistentConversationCoordinator(
             Step.ASK_NAME, Step.COMPLETE, Step.CONFIRMING -> true
             Step.SERVICE -> when (menu?.kind) {
                 null -> input in setOf("oi", "ola", "inicio")
-                "MAIN" -> rebuiltMenuReachedClient(conversationId, menu) &&
+                "MAIN" -> asksAboutRounds(text) && offersRounds() || rebuiltMenuReachedClient(conversationId, menu) &&
                     (optionNumber == 1 || optionNumber == 2 || optionNumber == 3 || input == "agendar")
                 WALK_IN_MENU -> rebuiltMenuReachedClient(conversationId, menu) && (optionNumber == 1 || optionNumber == 2)
                 CARS_MENU -> isAppointmentCommand(text) ||
@@ -910,10 +923,11 @@ class PersistentConversationCoordinator(
                 when (menu?.kind) {
                     null -> true
                     // Endereço em pedaços ("Rua das Flores" / "123" / "Centro"): cada mensagem completa a anterior.
-                    ADDRESS_MENU -> reached || (hasStreet(text) && hasHouseNumber(text))
-                    ADDRESS_NUMBER_MENU, ADDRESS_DISTRICT_MENU -> reached || (hasLetterOrDigit(text) && !isNotAnAddress(text))
+                    ADDRESS_MENU -> reached || (startsLikeStreet(text) && hasHouseNumber(text)) || changesRounds(current, text) != null
+                    ADDRESS_NUMBER_MENU, ADDRESS_DISTRICT_MENU ->
+                        reached || (hasLetterOrDigit(text) && !isNotAnAddress(text)) || changesRounds(current, text) != null
                     TRANSPORT_MENU -> reached && (menu.choice(text) != null || menu.isBackChoice(text) || readTransport(text, rounds()) != null)
-                    else -> reached && (
+                    else -> changesRounds(current, text) == RoundChange.OWN || reached && (
                         menu.choice(text) != null || menu.isBackChoice(text) ||
                             (zone != null && menu.kind == ROUND_DATE_MENU && menu.writtenDay(text, Instant.ofEpochMilli(now).atZone(zone).toLocalDate()) != null)
                         )
@@ -933,7 +947,7 @@ class PersistentConversationCoordinator(
                 )
             // Há resposta na fila: o cliente disse algo depois do resumo ("só muda o horário"), então o 1 espera ela chegar.
             Step.REVIEW -> if (rebuiltMenuReachedClient(conversationId, menu)) (if (menusOnly) optionNumber == 2 else input == "confirmar")
-                else addsToAddress(current, text)
+                else completesOrder(current, text, shown = false) || changesRounds(current, text) != null
             Step.START, Step.HUMAN -> false
         }
     }
@@ -1042,7 +1056,7 @@ class PersistentConversationCoordinator(
                 if (menu?.kind == "MAIN") {
                     // Menu principal não chegou ao cliente: reenvia sem escolher opção nem contar inválida.
                     if (menuUndelivered && input != "agendar") {
-                        return mainMenu(conversationId, now, engine).copy(menuRebuilt = true)
+                        return openingMenu(conversationId, clientId, now, engine, text).copy(menuRebuilt = true)
                     }
                     return when {
                         optionNumber == 1 || input == "agendar" -> if (bookingLimitReached(clientId, now)) {
@@ -1054,10 +1068,12 @@ class PersistentConversationCoordinator(
                         optionNumber == 3 -> engine.handle(current, "atendente")
                         // Conta como não entendida para o limite de repetição: a resposta automática de outra loja ("fazemos busca e
                         // entrega") faria os dois robôs conversarem sem fim.
-                        asksAboutRounds(text) && offersRounds() -> Transition(
+                        asksAboutRounds(text) && offersRounds() -> alreadyBookedAnswer(conversationId, clientId, now, text) ?: Transition(
                             current,
                             joinBlocks(roundsAnswer(text, rounds(), withEmojis), MenuCopy.BOOK_OPTION + menusFooter(true)),
                             unrecognizedInput = true,
+                            // "Oi" e logo "vocês buscam?": o menu não chegou a sair, e a resposta ocupa o lugar dele.
+                            menuRebuilt = menu.outboxId?.let { db.dao().outboxMessage(it) }?.podeTerChegado == false,
                         )
                         else -> washRequest(conversationId, clientId, now, text, menusOnly)
                             ?: engine.invalid(current, joinBlocks(MenuCopy.MAIN_LINES, MenuCopy.MAIN_FOOTER))
@@ -1075,7 +1091,7 @@ class PersistentConversationCoordinator(
                 if (menu?.kind == CARS_MENU) return carTransition(current, text, conversationId, now, engine, menu, menusOnly, menuUndelivered)
                 // Sem lista nenhuma (o dono devolveu a conversa ao robô): recomeça do menu, nunca dos preços de todos os tamanhos.
                 if (menu?.kind != "SERVICES" && usesBays()) {
-                    return washRequest(conversationId, clientId, now, text, menusOnly) ?: mainMenu(conversationId, now, engine)
+                    return washRequest(conversationId, clientId, now, text, menusOnly) ?: openingMenu(conversationId, clientId, now, engine, text)
                 }
                 // As vagas entraram no meio de uma conversa antiga: falta saber o carro antes de mostrar preço.
                 if (menu?.kind == "SERVICES" && current.car == null && usesBays()) return carMenu(conversationId, now).copy(menuRebuilt = true)
@@ -1088,8 +1104,11 @@ class PersistentConversationCoordinator(
                 if (serviceSnapshot != null && menuUndelivered) return shownList(serviceSnapshot.page)
                 val typed = serviceSnapshot?.let { searchServices(text, current.car) }
                 // "Na verdade é a Hilux": outro carro no meio da escolha muda a lista de preços.
-                if (serviceSnapshot != null && current.car != null && typed?.ids.isNullOrEmpty() && optionNumber == null) {
-                    (readCar(text) as? CarReading.Known)?.let { return servicesMenu(conversationId, now, menusOnly, car = it.car).copy(menuRebuilt = true) }
+                if (serviceSnapshot != null && current.car != null && typed?.straight != true && optionNumber == null) {
+                    val other = if (typed?.ids.isNullOrEmpty()) (readCar(text) as? CarReading.Known)?.car
+                    // "A completa da Hilux": o preço é o do carro que ele disse, não o do que estava escolhido.
+                    else otherCar(text, current.car)?.takeIf { servicesFor(current.car).none { service -> namesThisWash(text, service.name) } }
+                    other?.let { return servicesMenu(conversationId, now, menusOnly, car = it).copy(menuRebuilt = true) }
                 }
                 if (typed != null && typed.ids.isNotEmpty() && !typed.straight) {
                     return shownList(0, text.trim()).copy(unrecognizedInput = true)
@@ -1442,6 +1461,14 @@ class PersistentConversationCoordinator(
             }
             Step.REVIEW -> {
                 val reviewCta = text(if (current.mode == ConversationMode.CANCEL) "cancel_review_cta_menus" else "review_cta_menus")
+                val change = changesRounds(current, text)
+                val completes = completesOrder(current, text, shown = !menuUndelivered)
+                if (change != null || completes) {
+                    invalidSelectedServiceTransition(conversationId, clientId, now, current, menu, menusOnly)?.let { return it }
+                    if (change != null) return applyRoundChange(change, current, conversationId, clientId, now, engine, menusOnly, zone)
+                    val fuller = current.transport?.let { it.copy(address = joinAddress(it.address, text)) }
+                    return nextRoundStep(conversationId, clientId, now, current.copy(transport = fuller), engine, menusOnly, zone)
+                }
                 if (menuUndelivered) {
                     // Resumo não chegou ao cliente (envio falhou ou foi cancelado): reenvia sem gravar nem contar como inválida.
                     return if (current.mode == ConversationMode.CANCEL) {
@@ -1467,10 +1494,7 @@ class PersistentConversationCoordinator(
                                 zone,
                             )
                         }
-                        if (hasTrips) {
-                            val more = if (addsToAddress(current, text)) current.copy(transport = current.transport?.let { it.copy(address = joinAddress(it.address, text)) }) else current
-                            return nextRoundStep(conversationId, clientId, now, more, engine, menusOnly, zone)
-                        }
+                        if (hasTrips) return nextRoundStep(conversationId, clientId, now, current, engine, menusOnly, zone)
                         val time = current.time?.takeIf { it.isNotBlank() }
                         if (time != null && zone == null) {
                             return Transition(
@@ -1553,10 +1577,12 @@ class PersistentConversationCoordinator(
                     else startBooking(conversationId, now, menusOnly)
                 // "E a Hilux?" depois da lista de preços.
                 menu?.kind == PRICES_MENU -> washRequest(conversationId, clientId, now, text, menusOnly) ?: mainMenu(conversationId, now, engine)
-                else -> mainMenu(conversationId, now, engine)
+                else -> openingMenu(conversationId, clientId, now, engine, text)
             }
             Step.ASK_NAME -> mainMenu(conversationId, now, engine)
-            else -> engine.handle(current, text)
+            // Logo depois do "Horário confirmado".
+            else -> if (current.step == Step.COMPLETE && asksAboutRounds(text) && offersRounds()) openingMenu(conversationId, clientId, now, engine, text)
+            else engine.handle(current, text)
         }
     }
 
@@ -1587,6 +1613,12 @@ class PersistentConversationCoordinator(
         }
         if (isAppointmentCommand(text) && opensAppointments(current, snapshot)) {
             return appointmentsMenu(conversationId, clientId, now, menusOnly, zone = zone).let { it.copy(menuRebuilt = it.session.step == Step.SERVICE) }
+        }
+        if (movesOwnBooking(current, snapshot, text, clientId, now)) {
+            // Conta como não entendida: "para mudar ou cancelar, digite 2" de outro robô não pode abrir a lista sem fim.
+            return appointmentsMenu(conversationId, clientId, now, menusOnly, zone = zone).let {
+                if (it.session.step == Step.SERVICE) it.copy(menuRebuilt = true, unrecognizedInput = true) else it
+            }
         }
         if (snapshot?.kind == "APPOINTMENTS") {
             if (input == "voltar") return null
@@ -2237,6 +2269,44 @@ class PersistentConversationCoordinator(
         )
         return MessageTemplates.render(key, overrideBody = null, values = values, fallback = null, styleBody = styleBody)
     }
+    /**
+     * O menu principal, com a resposta por cima quando a mensagem pergunta da busca. Conta como não entendida ([countsAsUnread]) pelo
+     * mesmo motivo do menu: a resposta automática de outra loja ("fazemos busca e entrega") não pode conversar sem fim.
+     */
+    private suspend fun openingMenu(
+        id: String,
+        clientId: String,
+        now: Long,
+        engine: ConversationEngine,
+        text: String,
+        countsAsUnread: Boolean = true,
+    ): Transition {
+        if (!asksAboutRounds(text) || !offersRounds()) return mainMenu(id, now, engine)
+        alreadyBookedAnswer(id, clientId, now, text)?.let { return it.copy(unrecognizedInput = countsAsUnread) }
+        val menu = mainMenu(id, now, engine)
+        val options = menu.reply.removePrefix(ConversationPreferencesEntity().greeting).trimStart()
+        return menu.copy(reply = joinBlocks(roundsAnswer(text, rounds(), decorated()), options), unrecognizedInput = countsAsUnread)
+    }
+
+    /** "Vocês buscam?" de quem já tem horário: mostra o horário em vez de levar a marcar outro. Nulo = não tem nenhum. */
+    private suspend fun alreadyBookedAnswer(id: String, clientId: String, now: Long, text: String): Transition? {
+        val bookings = db.dao().upcoming(clientId, now)
+        val next = bookings.firstOrNull() ?: return null
+        val more = if (bookings.size == 1) "" else " (e mais ${bookings.size - 1})"
+        val how = if (bookings.all { it.transport == Transport.OWN }) "\nPara combinar busca ou entrega nele, fale com o lava-jato." else ""
+        saveMenu(id, now, MenuSnapshot("MAIN"))
+        return Transition(
+            Session(step = Step.SERVICE),
+            joinBlocks(
+                roundsAnswer(text, rounds(), decorated()),
+                "Você já tem horário marcado$more:\n${whatsappBold(bookingChoice(next, businessZone()).label)}$how",
+                MenuCopy.BOOKING_LIMIT_OPTIONS + menusFooter(true),
+            ),
+            unrecognizedInput = true,
+            menuRebuilt = true,
+        )
+    }
+
     private suspend fun mainMenu(id: String, now: Long, engine: ConversationEngine): Transition {
         saveMenu(id, now, MenuSnapshot(mainKind()))
         return engine.handle(Session(), "menu").let { it.copy(reply = joinBlocks(it.reply, mainLines(), MenuCopy.MAIN_FOOTER), messageKey = "greeting") }
@@ -2272,6 +2342,14 @@ class PersistentConversationCoordinator(
     /** Com vagas, "quero remarcar" abre os horários também no menu, na pergunta do carro e depois de concluído. */
     private suspend fun opensAppointments(current: Session, snapshot: MenuSnapshot?): Boolean =
         (current.step == Step.COMPLETE || current.step == Step.START || (current.step == Step.SERVICE && snapshot?.kind in setOf("MAIN", CARS_MENU))) && usesBays()
+
+    /** "Quero mudar o horário da minha lavagem" de quem já tem horário: é aquele, não uma lavagem nova. */
+    private suspend fun movesOwnBooking(current: Session, snapshot: MenuSnapshot?, text: String, clientId: String, now: Long): Boolean {
+        val open = current.step == Step.COMPLETE || current.step == Step.START ||
+            (current.step == Step.SERVICE && snapshot?.kind in setOf(null, "MAIN", WALK_IN_MENU, CARS_MENU, "SERVICES"))
+        return open && asksToChangeBooking(text) && usesBays() &&
+            (db.dao().upcoming(clientId, now).isNotEmpty() || deliveryStillToCome(clientId, now) != null)
+    }
 
     private suspend fun servicesFor(car: Car?): List<ServiceEntity> =
         db.dao().activeServices().filter { car == null || it.carSize.isEmpty() || it.carSize == car.size.code }
@@ -2325,7 +2403,11 @@ class PersistentConversationCoordinator(
             return servicesMenu(id, now, menusOnly, car = Car(label, size))
         }
         return when (val reading = readCar(text)) {
-            is CarReading.Known -> servicesMenu(id, now, menusOnly, car = reading.car).copy(menuRebuilt = true)
+            // "Corsa prata" e depois "sedã": o tamanho completa o carro que já foi dito.
+            is CarReading.Known -> {
+                val car = menu.query?.takeIf { !namesAModel(text) }?.let { Car(it, reading.car.size) } ?: reading.car
+                servicesMenu(id, now, menusOnly, car = car).copy(menuRebuilt = true)
+            }
             is CarReading.NeedsSize -> carMenu(id, now, pending = reading.label).copy(menuRebuilt = true)
             CarReading.Unclear -> {
                 val again = menu.lines() + MenuCopy.menusFooter(true)
@@ -3220,13 +3302,31 @@ class PersistentConversationCoordinator(
         return nextRoundStep(id, clientId, now, session.copy(transport = session.transport?.copy(addressReady = true)), engine, menusOnly, zone)
     }
 
-    /** O resumo ainda está na fila e chegou mais um pedaço do endereço ("Centro", "apto 12"). */
-    private fun addsToAddress(current: Session, text: String): Boolean {
+    /** Mais um pedaço do endereço depois dele pronto ("Centro", "apto 12"), com o resumo ainda na fila ou já na tela ([shown]). */
+    private fun completesOrder(current: Session, text: String, shown: Boolean): Boolean {
         val choice = current.transport ?: return false
-        if (choice.kind.trips == 0 || !choice.addressReady || current.mode != ConversationMode.BOOK || '?' in text) return false
-        val words = normalize(text).split(' ')
-        return words.size <= 8 && hasSearchTextLetter(text) && !isClearYes(text) && smallTalk(text) == null && !isNotAnAddress(text) &&
-            words.none { it in NOT_ADDRESS }
+        return choice.kind.trips > 0 && choice.addressReady && current.mode == ConversationMode.BOOK && completesAddress(text, shown)
+    }
+
+    /** O cliente mudou de ideia sobre quem leva ou o dia, num pedido novo com busca ou entrega. */
+    private suspend fun changesRounds(current: Session, text: String): RoundChange? {
+        val kind = current.transport?.kind?.takeIf { it.trips > 0 && current.mode == ConversationMode.BOOK } ?: return null
+        return roundChange(text, kind, rounds())
+    }
+
+    private suspend fun applyRoundChange(
+        change: RoundChange,
+        current: Session,
+        id: String,
+        clientId: String,
+        now: Long,
+        engine: ConversationEngine,
+        menusOnly: Boolean,
+        zone: ZoneId?,
+    ): Transition = when (change) {
+        RoundChange.TRIPS -> transportMenu(id, now, current)
+        RoundChange.DAY -> reopenRounds(id, clientId, now, current, engine, menusOnly, zone)
+        RoundChange.OWN -> reopenRounds(id, clientId, now, current.copy(transport = current.transport?.reducedTo(Transport.OWN)), engine, menusOnly, zone)
     }
 
     private suspend fun transportTransition(
@@ -3261,13 +3361,17 @@ class PersistentConversationCoordinator(
         if (kind !in ADDRESS_MENUS && isAppointmentCommand(text)) {
             return appointmentsMenu(id, clientId, now, menusOnly, zone = zone).let { it.copy(menuRebuilt = it.session.step == Step.SERVICE) }
         }
+        val change = if (kind == TRANSPORT_MENU) null else changesRounds(current, text)
+        if (change != null && (kind in ADDRESS_MENUS || change == RoundChange.OWN)) {
+            return applyRoundChange(change, current, id, clientId, now, engine, menusOnly, zone)
+        }
         if (kind in ADDRESS_MENUS && isMapLocation(text)) {
             val question = if (kind == ADDRESS_NUMBER_MENU) addressMenu(id, now, current, ADDRESS_NUMBER_MENU).reply
             else sign(HOUSE_SIGN, decorated()) + "Não consigo abrir a localização por aqui. Escreva rua, número e bairro." + menusFooter(true)
             if (kind != ADDRESS_NUMBER_MENU) saveRoundMenu(id, now, ADDRESS_MENU, emptyList(), hasBack = false)
             return Transition(current, question, unrecognizedInput = true, menuRendered = true, menuRebuilt = true)
         }
-        if ((kind == ADDRESS_MENU || kind == ADDRESS_NUMBER_MENU) && !saysWithoutNumber(text) && isNotAnAddress(text)) {
+        if ((kind == ADDRESS_MENU || kind == ADDRESS_NUMBER_MENU) && !saysWithoutNumber(text) && (isNotAnAddress(text) || repeatsTransport(text, rounds()))) {
             return when {
                 menuUndelivered -> again()
                 isAppointmentCommand(text) -> appointmentsMenu(id, clientId, now, menusOnly, zone = zone).let { it.copy(menuRebuilt = it.session.step == Step.SERVICE) }
@@ -3438,6 +3542,18 @@ class PersistentConversationCoordinator(
         )
     }
 
+    /** A lavagem já começou (ou acabou) e a entrega ainda não terminou: o carro está no lava-jato. */
+    private suspend fun deliveryStillToCome(clientId: String, now: Long): AppointmentEntity? =
+        db.dao().confirmedTouching(now, now + 86_400_000L).firstOrNull {
+            it.clientId == clientId && it.startsAtEpochMs < now && it.deliveryAtEpochMs > 0 && it.deliveryAtEpochMs + it.roundMinutes * 60_000L > now
+        }
+
+    private suspend fun deliveryWithOwner(booking: AppointmentEntity, now: Long, zone: ZoneId): Transition {
+        val today = Instant.ofEpochMilli(booking.deliveryAtEpochMs).atZone(zone).toLocalDate() == Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        val notice = deliveryIsSet(minuteOf(booking.deliveryAtEpochMs, zone), booking.roundMinutes, if (today) "hoje" else "")
+        return Transition(Session(step = Step.HUMAN), "", humanNotice = sign(CAR_SIGN, decorated()) + notice)
+    }
+
     private suspend fun appointmentsMenu(
         id: String,
         clientId: String,
@@ -3452,6 +3568,7 @@ class PersistentConversationCoordinator(
         }
         val bookings = db.dao().upcoming(clientId, now)
         val menu = buildAppointmentsSnapshot(bookings, page, zone)
+        if (menu.items.isEmpty()) deliveryStillToCome(clientId, now)?.let { return deliveryWithOwner(it, now, zone) }
         if (menusOnly && menu.items.isEmpty()) {
             saveMenu(id, now, MenuSnapshot(NO_APPOINTMENTS_MENU))
             return Transition(
@@ -3605,8 +3722,6 @@ class PersistentConversationCoordinator(
         private const val CHOICE_PICKUP = "pickup"
         private const val CHOICE_HUMAN = "human"
         private val ADDRESS_MENUS = setOf(ADDRESS_MENU, ADDRESS_NUMBER_MENU, ADDRESS_DISTRICT_MENU, ADDRESS_SAME_MENU)
-        /** Palavras que mudam o pedido em vez de completar o endereço. */
-        private val NOT_ADDRESS = setOf("nao", "quero", "muda", "mudar", "horario", "hora", "dia", "cancelar", "cancela", "confirmar", "outro", "outra")
         private const val NO_OPENING = "No momento não há dia de atendimento previsto."
         private const val LAST_CAR_PREFIX = "last:"
         private const val MAX_PRICE_LINES = 20

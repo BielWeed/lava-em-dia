@@ -23,6 +23,9 @@ import org.robolectric.annotation.Config
 /**
  * Sem busca e entrega ligada, o robô escreve exatamente o que escrevia na 1.0.1. O arquivo `conversa-1.0.1.txt` foi gerado por
  * esta mesma classe rodando no código da 1.0.1 (5c8eacc); por isso ela só usa o que já existia lá.
+ *
+ * Em 31/12/2026 o arquivo mudou só nas horas oferecidas (e na numeração e nas escolhas que dependem delas): hoje a lista começa na
+ * próxima meia hora e inclui o fim de cada carro. Nenhuma frase mudou.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28])

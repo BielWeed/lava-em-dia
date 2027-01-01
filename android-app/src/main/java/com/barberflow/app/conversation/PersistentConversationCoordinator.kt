@@ -24,6 +24,7 @@ import com.barberflow.app.agenda.epochAt
 import com.barberflow.app.agenda.formatMinute
 import com.barberflow.app.agenda.minuteOf
 import com.barberflow.app.agenda.pickupIsClose
+import com.barberflow.app.agenda.joinBayStarts
 import com.barberflow.app.agenda.roundBlocks
 import com.barberflow.app.agenda.roundWindow
 import com.barberflow.app.agenda.transport
@@ -2151,7 +2152,9 @@ class PersistentConversationCoordinator(
                 val (preferred, others) = professionals.partition {
                     snapshot.offers(it.id, date, time, durationMs, now, resolvedZone)
                 }
-                preferred + others
+                // Início solto (fim de uma marcação, próxima meia hora) só fica com quem não o tem na grade se ninguém tiver.
+                val (onGrid, loose) = preferred.partition { snapshot.isGridStart(it.id, date, time, durationMs, resolvedZone) }
+                onGrid + loose + others
             } else {
                 professionals
             }
@@ -2881,10 +2884,15 @@ class PersistentConversationCoordinator(
             if (professionals.size == 1) {
                 return slotIndex.freeSlots(date, durationMs, now, zone, professionals.single(), excludedStartEpochMs)
             }
-            return professionals.flatMapTo(sortedSetOf<LocalTime>()) { pid ->
-                slotIndex.freeSlots(date, durationMs, now, zone, pid, excludedStartEpochMs)
-            }.toList()
+            val starts = professionals.map { slotIndex.freeSlots(date, durationMs, now, zone, it, excludedStartEpochMs) }
+            if (!professionals.all(::isBay)) return starts.flatten().distinct().sorted()
+            return joinBayStarts(starts) { time ->
+                professionals.any { isGridStart(it, date, time, durationMs, zone) }
+            }
         }
+
+        fun isGridStart(professionalId: String, date: LocalDate, time: LocalTime, durationMs: Long, zone: ZoneId): Boolean =
+            index?.isGridStart(date, time, durationMs, zone, professionalId) == true
 
         fun offers(
             professionalId: String,

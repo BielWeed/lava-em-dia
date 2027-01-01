@@ -47,17 +47,18 @@ CLIENTE: 1
 ROBO: ⏰ *Escolha o melhor horário:*
 
 *🌅 Manhã*
-1️⃣ 09:00
-2️⃣ 10:00
-3️⃣ 11:00
+1️⃣ 08:30
+2️⃣ 09:00
+3️⃣ 10:00
+4️⃣ 11:00
 
 *☀️ Tarde*
-4️⃣ 12:00
-5️⃣ 13:00
-6️⃣ 14:00
-7️⃣ 15:00
-8️⃣ 16:00
-9️⃣ 17:00
+5️⃣ 12:00
+6️⃣ 13:00
+7️⃣ 14:00
+8️⃣ 15:00
+
+9️⃣ Ver mais horários
 
 Responda com o *número* do horário.
 🔟 Voltar
@@ -68,7 +69,7 @@ ROBO: 📋 *Confira os detalhes antes de confirmar:*
 🚗 *Carro:* HB20 branco (hatch)
 🚿 *Serviço:* Lavagem completa
 📅 *Dia:* quarta, 16/09/2026
-⏰ *Hora:* 11:00
+⏰ *Hora:* 10:00
 💰 *Valor:* R$ 50
 
 1️⃣ *Confirmar*
@@ -78,11 +79,11 @@ CLIENTE: 1
 ROBO: ✅ *Horário confirmado*, *Cliente*! Te esperamos por aqui.
 
 📅 *Dia:* quarta, 16/09/2026
-⏰ *Hora:* 11:00
+⏰ *Hora:* 10:00
 🚗 *Carro:* HB20 branco
 🚿 *Serviço:* Lavagem completa
 💰 *Valor total:* R$ 50
-⏱️ *Duração:* cerca de 1 h (termina por volta de 12:00)
+⏱️ *Duração:* cerca de 1 h (termina por volta de 11:00)
 💠 *Pagamento por Pix:* loja@exemplo.com
 
 Se precisar mudar, volte ao menu principal e escolha *2* para remarcar ou cancelar.
@@ -90,12 +91,12 @@ Se precisar mudar, volte ao menu principal e escolha *2* para remarcar ou cancel
 CLIENTE: agendamentos
 ROBO: 📅 *Seus próximos horários*
 
-1️⃣ Lavagem completa, HB20 branco, quarta, 16/09/2026 às 11:00
+1️⃣ Lavagem completa, HB20 branco, quarta, 16/09/2026 às 10:00
 
 Responda com o *número* para reagendar ou cancelar.
 0️⃣ Menu principal
 CLIENTE: 1
-ROBO: *Lavagem completa, HB20 branco, quarta, 16/09/2026 às 11:00*
+ROBO: *Lavagem completa, HB20 branco, quarta, 16/09/2026 às 10:00*
 
 1️⃣ *Reagendar*
 2️⃣ *Cancelar*
@@ -269,17 +270,18 @@ CLIENTE: 1
 ROBO: ⏰ *Escolha o melhor horário:*
 
 *🌅 Manhã*
-1️⃣ 09:20
-2️⃣ 10:40
+1️⃣ 08:30
+2️⃣ 09:20
+3️⃣ 10:40
 
 *☀️ Tarde*
-3️⃣ 12:00
-4️⃣ 13:20
-5️⃣ 14:40
-6️⃣ 16:00
+4️⃣ 12:00
+5️⃣ 13:20
+6️⃣ 14:40
+7️⃣ 16:00
 
 Responda com o *número* do horário.
-7️⃣ Voltar
+8️⃣ Voltar
 0️⃣ Menu principal
 CLIENTE: 1
 ROBO: 📋 *Confira os detalhes antes de confirmar:*
@@ -287,7 +289,7 @@ ROBO: 📋 *Confira os detalhes antes de confirmar:*
 🚗 *Carro:* Compass (SUV)
 🚿 *Serviço:* Lavagem completa
 📅 *Dia:* quarta, 16/09/2026
-⏰ *Hora:* 09:20
+⏰ *Hora:* 08:30
 💰 *Valor:* R$ 70
 
 1️⃣ *Confirmar*
@@ -297,17 +299,18 @@ CLIENTE: 2
 ROBO: ⏰ *Escolha o melhor horário:*
 
 *🌅 Manhã*
-1️⃣ 09:20
-2️⃣ 10:40
+1️⃣ 08:30
+2️⃣ 09:20
+3️⃣ 10:40
 
 *☀️ Tarde*
-3️⃣ 12:00
-4️⃣ 13:20
-5️⃣ 14:40
-6️⃣ 16:00
+4️⃣ 12:00
+5️⃣ 13:20
+6️⃣ 14:40
+7️⃣ 16:00
 
 Responda com o *número* do horário.
-7️⃣ Voltar
+8️⃣ Voltar
 0️⃣ Menu principal
 CLIENTE: voltar
 ROBO: 📅 *Qual dia fica melhor para você?*
@@ -842,19 +845,20 @@ CLIENTE: 1
 ROBO: ⏰ *Escolha o melhor horário:*
 
 *🌅 Manhã*
-1️⃣ 10:00
-2️⃣ 11:00
+1️⃣ 09:30
+2️⃣ 10:00
+3️⃣ 11:00
 
 *☀️ Tarde*
-3️⃣ 12:00
-4️⃣ 13:00
-5️⃣ 14:00
-6️⃣ 15:00
-7️⃣ 16:00
-8️⃣ 17:00
+4️⃣ 12:00
+5️⃣ 13:00
+6️⃣ 14:00
+7️⃣ 15:00
+8️⃣ 16:00
+9️⃣ 17:00
 
 Responda com o *número* do horário.
-9️⃣ Voltar
+🔟 Voltar
 0️⃣ Menu principal
 CLIENTE: menu
 ROBO: *Olá, Cliente!* Que bom ter você por aqui. 👋
@@ -1082,17 +1086,18 @@ CLIENTE: 1
 ROBO: *Qual horário você prefere?*
 
 *Manhã*
-1️⃣ 09:00
-2️⃣ 10:00
-3️⃣ 11:00
+1️⃣ 08:30
+2️⃣ 09:00
+3️⃣ 10:00
+4️⃣ 11:00
 
 *Tarde*
-4️⃣ 12:00
-5️⃣ 13:00
-6️⃣ 14:00
-7️⃣ 15:00
-8️⃣ 16:00
-9️⃣ 17:00
+5️⃣ 12:00
+6️⃣ 13:00
+7️⃣ 14:00
+8️⃣ 15:00
+
+9️⃣ Ver mais horários
 
 Responda com o *número* do horário.
 🔟 Voltar
@@ -1103,7 +1108,7 @@ ROBO: *Por favor, confirme os dados abaixo:*
 *Carro:* HB20 branco (hatch)
 *Serviço:* Lavagem completa
 *Dia:* quarta, 16/09/2026
-*Hora:* 11:00
+*Hora:* 10:00
 *Valor:* R$ 50
 
 1️⃣ *Confirmar*
@@ -1113,11 +1118,11 @@ CLIENTE: 1
 ROBO: *Horário confirmado, Cliente.* Agradecemos a preferência e aguardamos sua visita.
 
 *Dia:* quarta, 16/09/2026
-*Hora:* 11:00
+*Hora:* 10:00
 *Carro:* HB20 branco
 *Serviço:* Lavagem completa
 *Valor total:* R$ 50
-*Duração:* cerca de 1 h (termina por volta de 12:00)
+*Duração:* cerca de 1 h (termina por volta de 11:00)
 *Pagamento por Pix:* loja@exemplo.com
 
 Caso precise alterar, volte ao menu principal e escolha *2* para remarcar ou cancelar.
@@ -1125,12 +1130,12 @@ Caso precise alterar, volte ao menu principal e escolha *2* para remarcar ou can
 CLIENTE: agendamentos
 ROBO: *Seus próximos horários:*
 
-1️⃣ Lavagem completa, HB20 branco, quarta, 16/09/2026 às 11:00
+1️⃣ Lavagem completa, HB20 branco, quarta, 16/09/2026 às 10:00
 
 Responda com o *número* para reagendar ou cancelar.
 0️⃣ Menu principal
 CLIENTE: 1
-ROBO: *Lavagem completa, HB20 branco, quarta, 16/09/2026 às 11:00*
+ROBO: *Lavagem completa, HB20 branco, quarta, 16/09/2026 às 10:00*
 
 1️⃣ *Reagendar*
 2️⃣ *Cancelar*
@@ -1303,17 +1308,18 @@ CLIENTE: 1
 ROBO: *Qual horário você prefere?*
 
 *Manhã*
-1️⃣ 09:20
-2️⃣ 10:40
+1️⃣ 08:30
+2️⃣ 09:20
+3️⃣ 10:40
 
 *Tarde*
-3️⃣ 12:00
-4️⃣ 13:20
-5️⃣ 14:40
-6️⃣ 16:00
+4️⃣ 12:00
+5️⃣ 13:20
+6️⃣ 14:40
+7️⃣ 16:00
 
 Responda com o *número* do horário.
-7️⃣ Voltar
+8️⃣ Voltar
 0️⃣ Menu principal
 CLIENTE: 1
 ROBO: *Por favor, confirme os dados abaixo:*
@@ -1321,7 +1327,7 @@ ROBO: *Por favor, confirme os dados abaixo:*
 *Carro:* Compass (SUV)
 *Serviço:* Lavagem completa
 *Dia:* quarta, 16/09/2026
-*Hora:* 09:20
+*Hora:* 08:30
 *Valor:* R$ 70
 
 1️⃣ *Confirmar*
@@ -1331,17 +1337,18 @@ CLIENTE: 2
 ROBO: *Qual horário você prefere?*
 
 *Manhã*
-1️⃣ 09:20
-2️⃣ 10:40
+1️⃣ 08:30
+2️⃣ 09:20
+3️⃣ 10:40
 
 *Tarde*
-3️⃣ 12:00
-4️⃣ 13:20
-5️⃣ 14:40
-6️⃣ 16:00
+4️⃣ 12:00
+5️⃣ 13:20
+6️⃣ 14:40
+7️⃣ 16:00
 
 Responda com o *número* do horário.
-7️⃣ Voltar
+8️⃣ Voltar
 0️⃣ Menu principal
 CLIENTE: voltar
 ROBO: *Qual data lhe seria mais conveniente?*
@@ -1871,19 +1878,20 @@ CLIENTE: 1
 ROBO: *Qual horário você prefere?*
 
 *Manhã*
-1️⃣ 10:00
-2️⃣ 11:00
+1️⃣ 09:30
+2️⃣ 10:00
+3️⃣ 11:00
 
 *Tarde*
-3️⃣ 12:00
-4️⃣ 13:00
-5️⃣ 14:00
-6️⃣ 15:00
-7️⃣ 16:00
-8️⃣ 17:00
+4️⃣ 12:00
+5️⃣ 13:00
+6️⃣ 14:00
+7️⃣ 15:00
+8️⃣ 16:00
+9️⃣ 17:00
 
 Responda com o *número* do horário.
-9️⃣ Voltar
+🔟 Voltar
 0️⃣ Menu principal
 CLIENTE: menu
 ROBO: *Olá, Cliente.* Que bom ter você no nosso lava-jato.
@@ -2111,17 +2119,18 @@ CLIENTE: 1
 ROBO: ⏰ *Que horas fica bom pra você?*
 
 *🌅 Manhã*
-1️⃣ 09:00
-2️⃣ 10:00
-3️⃣ 11:00
+1️⃣ 08:30
+2️⃣ 09:00
+3️⃣ 10:00
+4️⃣ 11:00
 
 *☀️ Tarde*
-4️⃣ 12:00
-5️⃣ 13:00
-6️⃣ 14:00
-7️⃣ 15:00
-8️⃣ 16:00
-9️⃣ 17:00
+5️⃣ 12:00
+6️⃣ 13:00
+7️⃣ 14:00
+8️⃣ 15:00
+
+9️⃣ Ver mais horários
 
 Responda com o *número* do horário.
 🔟 Voltar
@@ -2132,7 +2141,7 @@ ROBO: 📋 *Confere aí se está tudo certo:*
 🚗 *Carro:* HB20 branco (hatch)
 🚿 *Serviço:* Lavagem completa
 📅 *Dia:* quarta, 16/09/2026
-⏰ *Hora:* 11:00
+⏰ *Hora:* 10:00
 💰 *Valor:* R$ 50
 
 1️⃣ *Confirmar*
@@ -2142,11 +2151,11 @@ CLIENTE: 1
 ROBO: ✅ *Fechou, Cliente!* Horário reservado, te esperamos!
 
 📅 *Dia:* quarta, 16/09/2026
-⏰ *Hora:* 11:00
+⏰ *Hora:* 10:00
 🚗 *Carro:* HB20 branco
 🚿 *Serviço:* Lavagem completa
 💰 *Valor total:* R$ 50
-⏱️ *Duração:* cerca de 1 h (termina por volta de 12:00)
+⏱️ *Duração:* cerca de 1 h (termina por volta de 11:00)
 💠 *Pagamento por Pix:* loja@exemplo.com
 
 Se precisar mudar, volta pro menu principal e escolhe *2* pra remarcar ou cancelar.
@@ -2154,12 +2163,12 @@ Se precisar mudar, volta pro menu principal e escolhe *2* pra remarcar ou cancel
 CLIENTE: agendamentos
 ROBO: 📅 *Olha seus próximos horários:*
 
-1️⃣ Lavagem completa, HB20 branco, quarta, 16/09/2026 às 11:00
+1️⃣ Lavagem completa, HB20 branco, quarta, 16/09/2026 às 10:00
 
 Responda com o *número* para reagendar ou cancelar.
 0️⃣ Menu principal
 CLIENTE: 1
-ROBO: *Lavagem completa, HB20 branco, quarta, 16/09/2026 às 11:00*
+ROBO: *Lavagem completa, HB20 branco, quarta, 16/09/2026 às 10:00*
 
 1️⃣ *Reagendar*
 2️⃣ *Cancelar*
@@ -2333,17 +2342,18 @@ CLIENTE: 1
 ROBO: ⏰ *Que horas fica bom pra você?*
 
 *🌅 Manhã*
-1️⃣ 09:20
-2️⃣ 10:40
+1️⃣ 08:30
+2️⃣ 09:20
+3️⃣ 10:40
 
 *☀️ Tarde*
-3️⃣ 12:00
-4️⃣ 13:20
-5️⃣ 14:40
-6️⃣ 16:00
+4️⃣ 12:00
+5️⃣ 13:20
+6️⃣ 14:40
+7️⃣ 16:00
 
 Responda com o *número* do horário.
-7️⃣ Voltar
+8️⃣ Voltar
 0️⃣ Menu principal
 CLIENTE: 1
 ROBO: 📋 *Confere aí se está tudo certo:*
@@ -2351,7 +2361,7 @@ ROBO: 📋 *Confere aí se está tudo certo:*
 🚗 *Carro:* Compass (SUV)
 🚿 *Serviço:* Lavagem completa
 📅 *Dia:* quarta, 16/09/2026
-⏰ *Hora:* 09:20
+⏰ *Hora:* 08:30
 💰 *Valor:* R$ 70
 
 1️⃣ *Confirmar*
@@ -2361,17 +2371,18 @@ CLIENTE: 2
 ROBO: ⏰ *Que horas fica bom pra você?*
 
 *🌅 Manhã*
-1️⃣ 09:20
-2️⃣ 10:40
+1️⃣ 08:30
+2️⃣ 09:20
+3️⃣ 10:40
 
 *☀️ Tarde*
-3️⃣ 12:00
-4️⃣ 13:20
-5️⃣ 14:40
-6️⃣ 16:00
+4️⃣ 12:00
+5️⃣ 13:20
+6️⃣ 14:40
+7️⃣ 16:00
 
 Responda com o *número* do horário.
-7️⃣ Voltar
+8️⃣ Voltar
 0️⃣ Menu principal
 CLIENTE: voltar
 ROBO: 📅 *Qual dia fica melhor pra você?*
@@ -2906,19 +2917,20 @@ CLIENTE: 1
 ROBO: ⏰ *Que horas fica bom pra você?*
 
 *🌅 Manhã*
-1️⃣ 10:00
-2️⃣ 11:00
+1️⃣ 09:30
+2️⃣ 10:00
+3️⃣ 11:00
 
 *☀️ Tarde*
-3️⃣ 12:00
-4️⃣ 13:00
-5️⃣ 14:00
-6️⃣ 15:00
-7️⃣ 16:00
-8️⃣ 17:00
+4️⃣ 12:00
+5️⃣ 13:00
+6️⃣ 14:00
+7️⃣ 15:00
+8️⃣ 16:00
+9️⃣ 17:00
 
 Responda com o *número* do horário.
-9️⃣ Voltar
+🔟 Voltar
 0️⃣ Menu principal
 CLIENTE: menu
 ROBO: *E aí, Cliente!* Tudo joia? 👋
@@ -3146,17 +3158,18 @@ CLIENTE: 1
 ROBO: *Qual horário?*
 
 *Manhã*
-1️⃣ 09:00
-2️⃣ 10:00
-3️⃣ 11:00
+1️⃣ 08:30
+2️⃣ 09:00
+3️⃣ 10:00
+4️⃣ 11:00
 
 *Tarde*
-4️⃣ 12:00
-5️⃣ 13:00
-6️⃣ 14:00
-7️⃣ 15:00
-8️⃣ 16:00
-9️⃣ 17:00
+5️⃣ 12:00
+6️⃣ 13:00
+7️⃣ 14:00
+8️⃣ 15:00
+
+9️⃣ Ver mais horários
 
 Responda com o *número* do horário.
 🔟 Voltar
@@ -3167,7 +3180,7 @@ ROBO: *Confirme os dados:*
 *Carro:* HB20 branco (hatch)
 *Serviço:* Lavagem completa
 *Dia:* quarta, 16/09/2026
-*Hora:* 11:00
+*Hora:* 10:00
 *Valor:* R$ 50
 
 1️⃣ *Confirmar*
@@ -3177,11 +3190,11 @@ CLIENTE: 1
 ROBO: *Cliente*, confirmado! Até lá.
 
 *Dia:* quarta, 16/09/2026
-*Hora:* 11:00
+*Hora:* 10:00
 *Carro:* HB20 branco
 *Serviço:* Lavagem completa
 *Valor total:* R$ 50
-*Duração:* cerca de 1 h (termina por volta de 12:00)
+*Duração:* cerca de 1 h (termina por volta de 11:00)
 *Pagamento por Pix:* loja@exemplo.com
 
 Para mudar, volte ao menu principal e escolha *2*.
@@ -3189,12 +3202,12 @@ Para mudar, volte ao menu principal e escolha *2*.
 CLIENTE: agendamentos
 ROBO: *Seus horários:*
 
-1️⃣ Lavagem completa, HB20 branco, quarta, 16/09/2026 às 11:00
+1️⃣ Lavagem completa, HB20 branco, quarta, 16/09/2026 às 10:00
 
 Responda com o *número* para reagendar ou cancelar.
 0️⃣ Menu principal
 CLIENTE: 1
-ROBO: *Lavagem completa, HB20 branco, quarta, 16/09/2026 às 11:00*
+ROBO: *Lavagem completa, HB20 branco, quarta, 16/09/2026 às 10:00*
 
 1️⃣ *Reagendar*
 2️⃣ *Cancelar*
@@ -3365,17 +3378,18 @@ CLIENTE: 1
 ROBO: *Qual horário?*
 
 *Manhã*
-1️⃣ 09:20
-2️⃣ 10:40
+1️⃣ 08:30
+2️⃣ 09:20
+3️⃣ 10:40
 
 *Tarde*
-3️⃣ 12:00
-4️⃣ 13:20
-5️⃣ 14:40
-6️⃣ 16:00
+4️⃣ 12:00
+5️⃣ 13:20
+6️⃣ 14:40
+7️⃣ 16:00
 
 Responda com o *número* do horário.
-7️⃣ Voltar
+8️⃣ Voltar
 0️⃣ Menu principal
 CLIENTE: 1
 ROBO: *Confirme os dados:*
@@ -3383,7 +3397,7 @@ ROBO: *Confirme os dados:*
 *Carro:* Compass (SUV)
 *Serviço:* Lavagem completa
 *Dia:* quarta, 16/09/2026
-*Hora:* 09:20
+*Hora:* 08:30
 *Valor:* R$ 70
 
 1️⃣ *Confirmar*
@@ -3393,17 +3407,18 @@ CLIENTE: 2
 ROBO: *Qual horário?*
 
 *Manhã*
-1️⃣ 09:20
-2️⃣ 10:40
+1️⃣ 08:30
+2️⃣ 09:20
+3️⃣ 10:40
 
 *Tarde*
-3️⃣ 12:00
-4️⃣ 13:20
-5️⃣ 14:40
-6️⃣ 16:00
+4️⃣ 12:00
+5️⃣ 13:20
+6️⃣ 14:40
+7️⃣ 16:00
 
 Responda com o *número* do horário.
-7️⃣ Voltar
+8️⃣ Voltar
 0️⃣ Menu principal
 CLIENTE: voltar
 ROBO: *Qual dia?*
@@ -3933,19 +3948,20 @@ CLIENTE: 1
 ROBO: *Qual horário?*
 
 *Manhã*
-1️⃣ 10:00
-2️⃣ 11:00
+1️⃣ 09:30
+2️⃣ 10:00
+3️⃣ 11:00
 
 *Tarde*
-3️⃣ 12:00
-4️⃣ 13:00
-5️⃣ 14:00
-6️⃣ 15:00
-7️⃣ 16:00
-8️⃣ 17:00
+4️⃣ 12:00
+5️⃣ 13:00
+6️⃣ 14:00
+7️⃣ 15:00
+8️⃣ 16:00
+9️⃣ 17:00
 
 Responda com o *número* do horário.
-9️⃣ Voltar
+🔟 Voltar
 0️⃣ Menu principal
 CLIENTE: menu
 ROBO: *Cliente*, olá!

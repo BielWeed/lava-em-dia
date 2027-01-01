@@ -932,10 +932,8 @@ internal fun rescheduleFreeSlots(
         blocks = blocks,
         appointments = otherAppointments,
         professionalId = appointment.professionalId,
-    ).filter { slot ->
-        val slotEpochMs = LocalDateTime.of(targetDate, slot).atZone(zone).toInstant().toEpochMilli()
-        slotEpochMs != appointment.startsAtEpochMs
-    }.let { free ->
+        excludedStartEpochMs = appointment.startsAtEpochMs,
+    ).let { free ->
         // Com busca ou entrega dá para mudar só a viagem: a hora em que o carro já está continua na lista.
         val current = Instant.ofEpochMilli(appointment.startsAtEpochMs).atZone(zone)
         val keeps = appointment.transport != Transport.OWN && current.toLocalDate() == targetDate && appointment.startsAtEpochMs > nowEpochMs

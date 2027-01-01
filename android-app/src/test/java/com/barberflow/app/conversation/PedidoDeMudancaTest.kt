@@ -61,4 +61,18 @@ class PedidoDeMudancaTest {
             "nunca muda o horário", "não cancela não", "não quero cancelar", "quero lavar o carro", "lavagem", "oi", "",
         )
     }
+
+    @Test fun `de um dia ou hora para outro e mudanca`() {
+        opens(
+            washes, "mudar de quinta pra sexta", "trocar quinta pra sexta", "mudar da quinta para a sexta", "trocar das 10h para as 11h", "mudar das 10h pras 15h",
+            "mudar a lavagem da hilux", "quero mudar a lavagem marcada", "mudar a lavagem que marquei", "mudar a lavagem agendada",
+        )
+        staysOut(washes, "quero mudar a lavagem", "mudar a lavagem da hilux pela completa", "trocar a lavagem marcada por completa")
+    }
+
+    @Test fun `trocar uma peca que aparece em outro servico nao e mudanca`() {
+        val shop = washes + listOf("Óleo e filtro", "Pretinho nos pneus", "Polimento de farol")
+        staysOut(shop, "quero trocar meu óleo", "quero trocar meu pneu", "quero trocar meu farol", "troca meu óleo por favor")
+        opens(shop, "trocar meu polimento pra sexta", "quero mudar minha higienização")
+    }
 }

@@ -60,11 +60,13 @@ private val WHEN_WORDS = BOOKING_WORDS + setOf(
 /** O nome que toda lavagem tem, e as viagens: falam do que já está marcado, não de um serviço do catálogo. */
 private val WASH_HEADS = setOf("lavagem", "lavagens", "lavada")
 private val TRIP_HEADS = setOf("busca", "entrega", "retirada")
+/** "A lavagem marcada", "a lavagem que marquei": a que já existe, não uma nova. */
+private val ALREADY_BOOKED = setOf("marcada", "marquei", "agendada", "agendei")
 private val CAR_HEADS = setOf("carro", "veiculo", "moto")
 private val SHOP_HOURS = setOf("funcionamento", "feriado")
 private val TO = setOf("para", "pra", "pro", "pras", "pros")
 private val INSTEAD_OF = setOf("por", "pelo", "pela")
-private val SMALL_WORDS = setOf("o", "a", "os", "as", "ao", "um", "uma", "de", "do", "da", "outro", "outra", "proximo", "proxima", "mais", "essa", "esse", "esta", "este")
+private val SMALL_WORDS = setOf("o", "a", "os", "as", "ao", "um", "uma", "de", "do", "da", "das", "dos", "outro", "outra", "proximo", "proxima", "mais", "essa", "esse", "esta", "este")
 /** O que pode vir entre o verbo e a coisa: "muda pra mim por favor a minha lavagem". */
 private val BEFORE_SUBJECT = SMALL_WORDS + MINE + TO + setOf("mim", "por", "favor", "so", "somente", "apenas", "ai", "nosso", "nossa", "aquele", "aquela")
 private val SERVICE_ENDS = setOf("de", "do", "da", "com", "no", "na", "as")
@@ -126,12 +128,18 @@ private fun changesTime(words: List<String>, at: Int, services: List<String>): B
     if (verb in PASS_VERBS && (!mine || !toAnotherTime)) return false
     if (head in BOOKING_WORDS) return subject.none { it in SHOP_HOURS }
     if (sameVerb.any { name -> name.any { it.length > 2 && it.removeSuffix("s") == head.removeSuffix("s") } }) return false
+    // "De quinta pra sexta", "das 10h para as 11h": de um dia ou hora para outro.
+    if (toAnotherTime && (head in WHEN_WORDS || head[0].isDigit())) return true
     val item = subject.drop(start)
     if (head in TRIP_HEADS) return toAnotherTime || turn == rest.size
-    if (head in WASH_HEADS) return toAnotherTime || turn == rest.size && (mine || item.any { it in WHEN_WORDS })
+    if (head in WASH_HEADS) {
+        return toAnotherTime || turn == rest.size &&
+            (mine || item.any { it in WHEN_WORDS || it in ALREADY_BOOKED } || readCar(item.drop(1).joinToString(" ")) is CarReading.Known)
+    }
     val isCar = head in CAR_HEADS || readCar(item.joinToString(" ")) is CarReading.Known
     if (isCar) return toAnotherTime && "de" !in before
-    if (!toAnotherTime && (turn < rest.size || !mine)) return false
+    // "Trocar meu pneu" é a peça, mesmo com "Pretinho nos pneus" no catálogo: trocar só muda o horário com outro dia ou hora.
+    if (!toAnotherTime && (turn < rest.size || !mine || verb.startsWith("troc") || verb == "troque")) return false
     return services.any { name -> head.length > 2 && head in writtenWords(name) } ||
         !search(item.takeWhile { it !in SERVICE_ENDS })?.ids.isNullOrEmpty()
 }

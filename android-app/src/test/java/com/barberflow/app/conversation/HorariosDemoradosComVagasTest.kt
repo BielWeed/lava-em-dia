@@ -93,6 +93,24 @@ class HorariosDemoradosComVagasTest {
         assertFalse("as duas vagas estão cheias", "Hoje 16/09" in days("leo"))
     }
 
+    @Test fun `remarcar pelo robo com duas vagas oferece outra hora e muda a mesma marcacao`() = runBlocking {
+        car(1, "11:00", "12:30")
+        car(2, "11:00", "12:30")
+        assertEquals(listOf("12:30"), timesToday("marcos"))
+        send("marcos", "1")
+        val mine = send("marcos", "1").bookingId!!
+        for (text in listOf("quero mudar o horário da minha lavagem", "1")) send("marcos", text)
+        val days = send("marcos", "1").reply!!
+        assertTrue(days, "1️⃣ Hoje 16/09" in days)
+        send("marcos", "1")
+        // 12:30 é a hora atual e era a única do dia: entra a meia hora seguinte, uma vez só, mesmo valendo nas duas vagas.
+        assertEquals(listOf("13:00"), MenuSnapshot.read(db.menus().get("chat-marcos"))!!.items.map { it.id })
+        send("marcos", "1")
+        assertEquals(Step.COMPLETE, send("marcos", "1").session.step)
+        val booked = db.dao().futureConfirmedAppointmentsWithPrefix("vaga-", at("12:00"))
+        assertEquals(listOf(mine to at("13:00")), booked.map { it.id to it.startsAtEpochMs })
+    }
+
     @Test fun `uma vaga ocupada ainda oferece a outra`() = runBlocking {
         car(1, "11:00", "12:30")
         assertEquals(listOf("08:00", "12:00", "12:30"), timesToday("marcos"))

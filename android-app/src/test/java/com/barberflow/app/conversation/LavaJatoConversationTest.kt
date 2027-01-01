@@ -514,6 +514,33 @@ class LavaJatoConversationTest {
         has(say("quero mudar o horário da minha lavagem", "ana"), "Qual é o seu carro?") // sem horário marcado, segue como antes
     }
 
+    @Test fun `trocar o oleo nao abre a lista de quem ja tem horario`() = runBlocking {
+        PatioStore(db).saveWash(null, "Troca de óleo", CarSize.entries.map { SizePrice(it, 12000, 30) })
+        booked()
+        for (text in listOf("quero trocar meu óleo", "troca de óleo", "trocar o óleo do carro", "trocar o óleo amanhã", "quero trocar de carro")) {
+            for (path in listOf(listOf("menu"), listOf("menu", "1"), listOf("menu", "1", "hilux"))) {
+                path.forEach { say(it) }
+                hasNot(say(text), "17/09/2026")
+                assertFalse("$path $text", db.menus().get("chat-client")?.kind == "APPOINTMENTS")
+            }
+        }
+        say("menu"); say("1"); say("hilux")
+        has(say("quero trocar meu óleo"), "Troca de óleo")
+        say("menu")
+        has(say("quero mudar o horário da minha lavagem"), "1️⃣ Lavagem completa, Hilux, quinta, 17/09/2026 às 08:00")
+        assertEquals("nada mudou só por pedir", 1, db.dao().upcoming("client", now).size)
+    }
+
+    @Test fun `passar e mudar com outras palavras abrem a lista em todas as telas de escolha`() = runBlocking {
+        booked()
+        for (text in listOf("quero passar minha lavagem pra sexta", "mude meu horário", "mudar a Hilux pra sexta")) {
+            for (path in listOf(listOf("menu"), listOf("menu", "1"), listOf("menu", "1", "hilux"))) {
+                path.forEach { say(it) }
+                has(say(text), "1️⃣ Lavagem completa, Hilux, quinta, 17/09/2026 às 08:00")
+            }
+        }
+    }
+
     @Test fun `dois veiculos na mesma frase pede um por vez`() = runBlocking {
         say("oi")
         val asked = say("Quero lavar meu Corolla e minha moto")

@@ -24,7 +24,9 @@ internal val SERVICE_EQUIVALENTS = listOf(
     setOf("corte", "cabelo", "cortar"), setOf("degrade", "fade"),
     setOf("lavagem", "lavar", "lavacao"), setOf("cera", "encerar", "enceramento"), setOf("polimento", "polir"), setOf("higienizacao", "higienizar"),
 )
-private val APPOINTMENT_COMMANDS = setOf("cancelar", "cancela", "desmarcar", "desmarca", "remarcar", "remarca", "reagendar", "reagenda")
+private val APPOINTMENT_COMMANDS = setOf(
+    "cancelar", "cancela", "desmarcar", "desmarca", "remarcar", "remarca", "remarque", "reagendar", "reagenda", "reagende", "adiar", "adia", "adie",
+)
 private val REFUSALS = setOf("nao", "nem", "nunca", "menos", "exceto")
 internal val REFUSAL_SIGNS = listOf("👎", "❌", "🚫", "🙅")
 private const val EITHER = "ou"
@@ -46,34 +48,101 @@ internal fun isAppointmentCommand(text: String): Boolean {
     return words.size <= MAX_SEARCH_WORDS && words.any { it in APPOINTMENT_COMMANDS }
 }
 
-private val MOVES_BOOKING = APPOINTMENT_COMMANDS + setOf("adiar", "adia", "antecipar", "antecipa")
-/** Sozinhas podem ser outra coisa ("trocar o carro"): só valem junto de [BOOKING_WORDS], de uma hora ou da frase curta. */
-private val MAY_MOVE_BOOKING = setOf("mudar", "muda", "trocar", "troca", "alterar", "altera")
-private val BOOKING_WORDS = setOf(
-    "horario", "hora", "horas", "lavagem", "agendamento", "marcacao", "marcado", "marcada", "marquei", "dia", "data", "hoje", "amanha", "manha", "tarde",
-    "segunda", "terca", "quarta", "quinta", "sexta", "sabado", "domingo",
+private val MOVES_BOOKING = APPOINTMENT_COMMANDS + setOf("antecipar", "antecipa", "antecipe")
+/** Sozinhos não dizem nada ("trocar o carro", "mudar meu nome"): ver [clauseAsksToMove]. */
+private val CHANGE_VERBS = setOf("mudar", "muda", "mude", "trocar", "troca", "troque", "alterar", "altera", "altere")
+private val PASS_VERBS = setOf("passar", "passa", "passe")
+private val MINE = setOf("meu", "minha", "meus", "minhas")
+private val BOOKING_WORDS = setOf("horario", "horarios", "hora", "agendamento", "agendamentos", "marcacao", "reserva", "data", "dia")
+private val WHEN_WORDS = BOOKING_WORDS + setOf(
+    "hoje", "amanha", "depois", "segunda", "terca", "quarta", "quinta", "sexta", "sabado", "domingo", "manha", "tarde", "noite", "cedo", "semana", "mes",
 )
+/** O nome que toda lavagem tem, e as viagens: falam do que já está marcado, não de um serviço do catálogo. */
+private val WASH_HEADS = setOf("lavagem", "lavagens", "lavada")
+private val TRIP_HEADS = setOf("busca", "entrega", "retirada")
+private val CAR_HEADS = setOf("carro", "veiculo", "moto")
+private val SHOP_HOURS = setOf("funcionamento", "feriado")
+private val TO = setOf("para", "pra", "pro", "pras", "pros")
+private val INSTEAD_OF = setOf("por", "pelo", "pela")
+private val SMALL_WORDS = setOf("o", "a", "os", "as", "ao", "um", "uma", "de", "do", "da", "outro", "outra", "proximo", "proxima", "mais", "essa", "esse", "esta", "este")
+/** O que pode vir entre o verbo e a coisa: "muda pra mim por favor a minha lavagem". */
+private val BEFORE_SUBJECT = SMALL_WORDS + MINE + TO + setOf("mim", "por", "favor", "so", "somente", "apenas", "ai", "nosso", "nossa", "aquele", "aquela")
+private val SERVICE_ENDS = setOf("de", "do", "da", "com", "no", "na", "as")
+private val HOUR_UNITS = setOf("h", "hr", "hrs", "hora", "horas")
+private val CLAUSE_END = Regex("[;!?\\n]|[.,](?!\\d)|\\bmas\\b", RegexOption.IGNORE_CASE)
 private val ONLY_ASKING = setOf(
     "quero", "queria", "preciso", "gostaria", "de", "eu", "por", "favor", "tem", "como", "posso", "da", "pra", "para", "mais", "cedo",
 )
+/** "Não quero mais mudar" recusa; "hoje não dá, quero remarcar" não: entre a recusa e o verbo só cabem estas palavras. */
+private val REFUSAL_LINKS = setOf("quero", "queria", "vou", "vai", "preciso", "precisa", "posso", "pode", "gostaria", "mais", "de", "ter", "que")
 private val CANNOT_COME = Regex(" nao (vou|vai|posso|consigo|poderei|conseguirei)( mais)?( (poder|conseguir|dar))?( mais)? (ir|dar|comparecer|levar|aparecer|poder|conseguir)\\b| nao (vou|posso|consigo)( mais| hoje| amanha)+$")
-private val WILL_NOT_MOVE = Regex(" nao( \\w+)? (${(MOVES_BOOKING + MAY_MOVE_BOOKING).joinToString("|")})\\b")
-
 /** "Não vou poder levar", "não vou mais": falta ao horário, sem dizer se quer mudar ou cancelar. */
 internal fun cannotCome(text: String): Boolean = CANNOT_COME.containsMatchIn(" " + writtenWords(text).joinToString(" "))
 
 /**
  * "Quero mudar o horário da minha lavagem", "não vou poder ir": quem já tem horário fala dele. Frase de qualquer tamanho; quem
- * chama só abre a lista de horários, e só para cliente que tem algum.
+ * chama só abre a lista de horários, e só para cliente que tem algum. [services] são os nomes do catálogo: com "Troca de óleo" nele,
+ * "trocar meu óleo" é pedir o serviço. "Trocar minha lavagem por completa" e "trocar de carro" também não mudam o horário.
  */
-internal fun asksToChangeBooking(text: String): Boolean {
-    val words = writtenWords(text)
-    val said = " " + words.joinToString(" ")
-    if (cannotCome(text)) return true
-    if (WILL_NOT_MOVE.containsMatchIn(said)) return false
-    if (words.any { it in MOVES_BOOKING }) return true
-    return words.any { it in MAY_MOVE_BOOKING } &&
-        (words.any { it in BOOKING_WORDS || it.any(Char::isDigit) } || words.all { it in MAY_MOVE_BOOKING || it in ONLY_ASKING })
+internal fun asksToChangeBooking(text: String, services: List<String> = emptyList()): Boolean =
+    cannotCome(text) || text.split(CLAUSE_END).any { clauseAsksToMove(it, services.distinct()) }
+
+private fun clauseAsksToMove(clause: String, services: List<String>): Boolean {
+    val words = writtenWords(clause)
+    if (words.lastOrNull() in REFUSALS) return false
+    return words.indices.any { at ->
+        val verb = words[at]
+        val moves = verb in MOVES_BOOKING
+        (moves || verb in CHANGE_VERBS || verb in PASS_VERBS) &&
+            words.take(at).dropLastWhile { it in REFUSAL_LINKS }.lastOrNull() !in REFUSALS &&
+            (moves || changesTime(words, at, services))
+    }
+}
+
+/** O que vem depois do verbo em [at] é o horário do cliente, ou vai para outro dia ou hora? */
+private fun changesTime(words: List<String>, at: Int, services: List<String>): Boolean {
+    val verb = words[at]
+    val rest = words.drop(at + 1)
+    fun search(said: List<String>) = searchCatalog(said.joinToString(" "), services.map { it to it }, SERVICE_EQUIVALENTS)
+    val turn = rest.indices.firstOrNull { i ->
+        val next = rest.getOrNull(i + 1)
+        rest[i] in TO && next != "mim" || rest[i] in INSTEAD_OF && next != "favor"
+    } ?: rest.size
+    val subject = rest.take(turn)
+    val toAnotherTime = rest.getOrNull(turn) in TO && saysWhen(rest.drop(turn)) && search(rest.drop(turn + 1))?.straight != true
+    val start = subject.indexOfFirst { it !in BEFORE_SUBJECT }
+    // Serviço que já tem o verbo no nome: "troca de óleo", "trocar a palheta".
+    val sameVerb = services.map(::writtenWords).mapNotNull { name ->
+        name.indexOfFirst { it in CHANGE_VERBS || it in PASS_VERBS }.takeIf { it >= 0 && name[it].take(4) == verb.take(4) }?.let { name.drop(it + 1) }
+    }
+    if (start < 0) {
+        if (verb in PASS_VERBS) return false
+        return toAnotherTime || sameVerb.isEmpty() && words.all { it in CHANGE_VERBS || it in ONLY_ASKING }
+    }
+    val head = subject[start]
+    val before = subject.take(start)
+    val mine = before.any { it in MINE }
+    // "Me passa o horário" pergunta e "passar cera" é serviço: só "passar o meu ... para sexta" muda.
+    if (verb in PASS_VERBS && (!mine || !toAnotherTime)) return false
+    if (head in BOOKING_WORDS) return subject.none { it in SHOP_HOURS }
+    if (sameVerb.any { name -> name.any { it.length > 2 && it.removeSuffix("s") == head.removeSuffix("s") } }) return false
+    val item = subject.drop(start)
+    if (head in TRIP_HEADS) return toAnotherTime || turn == rest.size
+    if (head in WASH_HEADS) return toAnotherTime || turn == rest.size && (mine || item.any { it in WHEN_WORDS })
+    val isCar = head in CAR_HEADS || readCar(item.joinToString(" ")) is CarReading.Known
+    if (isCar) return toAnotherTime && "de" !in before
+    if (!toAnotherTime && (turn < rest.size || !mine)) return false
+    return services.any { name -> head.length > 2 && head in writtenWords(name) } ||
+        !search(item.takeWhile { it !in SERVICE_ENDS })?.ids.isNullOrEmpty()
+}
+
+/** [words] começa em "para": o destino é um dia ou uma hora? Número sozinho não é: na tela, "muda pra 2" é a opção 2. */
+private fun saysWhen(words: List<String>): Boolean {
+    val at = (1 until words.size).firstOrNull { words[it] !in SMALL_WORDS } ?: return false
+    val word = words[at]
+    if (!word[0].isDigit()) return word in WHEN_WORDS
+    val next = words.getOrNull(at + 1).orEmpty()
+    return !word.all(Char::isDigit) || words[at - 1] in setOf("as", "pras") || next in HOUR_UNITS || next.firstOrNull()?.isDigit() == true
 }
 
 /** Procura [text] em [names] (id e nome); com [nicknames], o começo do nome também serve. Nulo = o texto não é uma busca (número, "sim", recusa, frase longa, só palavras de apoio). */

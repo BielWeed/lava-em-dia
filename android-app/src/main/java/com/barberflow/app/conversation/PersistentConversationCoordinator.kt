@@ -59,7 +59,7 @@ data class ProcessResult(
 )
 
 private val REJECTED_NAME_PREFIXES = listOf(
-    "menu", "voltar", "sair", "cancelar", "agendar", "marcar", "remarcar", "reagendar", "horario",
+    "menu", "voltar", "sair", "cancelar", "agendar", "marcar", "remarcar", "reagendar", "mudar", "muda", "trocar", "troca", "alterar", "passar", "adiar", "horario",
     "atendente", "falar", "reiniciar", "agendamentos", "meus agendamentos", "consultar", "confirmar", "inicio",
     "quero", "queria", "gostaria", "preciso",
     "oi", "ola", "opa", "eai", "eae", "e ai",
@@ -2352,7 +2352,7 @@ class PersistentConversationCoordinator(
             (current.step == Step.SERVICE && snapshot?.kind in setOf(null, "MAIN", WALK_IN_MENU, CARS_MENU, "SERVICES"))
         // "Não vou poder levar, vocês buscam?": a resposta da busca já oferece a lista e o lava-jato.
         if (cannotCome(text) && asksAboutRounds(text) && offersRounds()) return false
-        return open && asksToChangeBooking(text) && usesBays() &&
+        return open && asksToChangeBooking(text, db.dao().activeServices().map { it.name }) && usesBays() &&
             (db.dao().upcoming(clientId, now).isNotEmpty() || deliveryStillToCome(clientId, now) != null)
     }
 

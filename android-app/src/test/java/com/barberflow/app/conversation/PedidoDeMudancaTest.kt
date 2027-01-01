@@ -1,0 +1,64 @@
+package com.barberflow.app.conversation
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** O que é pedir para mudar um horário já marcado, e o que é pedir outro serviço, outro carro ou só perguntar. */
+class PedidoDeMudancaTest {
+    private val washes = listOf("Lavagem simples", "Lavagem completa", "Lavagem com cera", "Higienização interna")
+    private val withSwaps = washes + listOf("Troca de óleo", "Troca de palhetas")
+
+    private fun opens(services: List<String>, vararg texts: String) = texts.forEach { assertTrue(it, asksToChangeBooking(it, services)) }
+    private fun staysOut(services: List<String>, vararg texts: String) = texts.forEach { assertFalse(it, asksToChangeBooking(it, services)) }
+
+    @Test fun `servico com troca no nome nao e mudanca de horario`() {
+        for (services in listOf(withSwaps, washes)) {
+            staysOut(
+                services, "quero trocar meu óleo", "troca de óleo", "trocar o óleo do carro", "quero trocar o óleo do meu carro amanhã", "troca de óleo sexta",
+                "trocar o óleo pra sexta", "quero trocar meu óleo pra amanhã às 10h", "trocar a palheta hoje", "trocar as palhetas", "quero uma troca de óleo para sábado",
+            )
+        }
+        staysOut(withSwaps, "troca", "quero trocar meu óleo e o filtro")
+    }
+
+    @Test fun `o horario da troca de oleo continua podendo mudar`() {
+        opens(
+            withSwaps, "quero mudar o horário da minha troca de óleo", "trocar o horário da troca de óleo", "mudar minha troca de óleo pra sexta", "remarcar a troca de óleo",
+            "cancelar a troca de óleo",
+        )
+    }
+
+    @Test fun `trocar o carro ou a placa nao e mudanca de horario`() {
+        staysOut(
+            washes, "trocar de carro", "quero trocar o carro", "trocar meu carro", "quero trocar meu carro por outro", "trocar o carro para uma hilux", "mudar a placa",
+            "mudar a placa pra ABC1D23", "mudar a placa do carro", "mudar meu nome", "mudar o endereço", "trocar de carro hoje", "vou trocar de carro amanhã",
+        )
+        opens(washes, "mudar o Corolla pra sexta", "quero mudar meu carro para amanhã", "quero trocar o horário da Hilux")
+    }
+
+    @Test fun `os jeitos comuns de pedir outro horario`() {
+        opens(
+            washes, "quero mudar o horário da minha lavagem", "Quero mudar meu horário", "mudar o horário", "muda meu horário por favor", "posso trocar de horário?",
+            "trocar minha lavagem pra sexta", "trocar a minha lavagem de amanhã para sábado", "queria mudar minha lavagem para as 16h", "mudar minha lavagem pra outro dia",
+            "trocar minha lavagem pra mais tarde", "trocar meu horário por outro", "mudar a data da lavagem", "alterar meu agendamento", "mudar a lavagem de amanhã",
+            "quero passar minha lavagem pra sexta", "passar o meu horário para 15:30", "passa minha higienização pra semana que vem", "quero mudar para sexta", "mudar",
+            "adiar", "quero adiar minha lavagem", "preciso adiar a lavagem pra sexta", "quero antecipar", "remarcar minha lavagem", "quero reagendar", "reagende por favor",
+            "mudar minha lavagem para 15/10", "mudar minha lavagem pras 16", "quero mudar pras 10h", "quero mudar só o horário da minha lavagem", "muda aí meu horário",
+            "troque meu horário", "mude meu horário", "altere meu horário", "muda pra mim o horário", "quero mudar pro dia 20", "tem como mudar?", "tem como trocar pra mais cedo?",
+            "não vou conseguir ir amanhã, posso mudar meu horário?", "preciso remarcar minha lavagem pq não vou poder ir", "quero mudar meu horário porque não vou conseguir ir amanhã",
+            "Bom dia, tudo bem? Queria remarcar meu horário de amanhã, surgiu um imprevisto", "hoje não dá quero remarcar", "não, quero mudar o horário",
+            "não quero cancelar quero mudar o horário", "mudar a busca pra 10h", "quero mudar a entrega", "mudar a higienização pra sexta",
+        )
+    }
+
+    @Test fun `outro servico, pergunta ou recusa nao abrem a lista`() {
+        staysOut(
+            washes, "quero trocar a lavagem simples pela completa", "trocar minha lavagem por completa", "mudar minha lavagem pra completa", "quero mudar a lavagem",
+            "me passa o horário", "me passa os horários pra sexta", "quero passar cera", "quero passar cera na minha hilux pra sexta", "vou passar aí pra fazer minha lavagem sexta",
+            "muda pra 2", "troca para o 3", "o valor da lavagem muda dependendo do dia?", "o preço muda no sábado?", "muda o horário de funcionamento no natal?",
+            "me passa o valor da minha lavagem pra sexta", "não quero mais mudar meu horário", "não quero remarcar minha lavagem", "mudar meu horário não", "não precisa mudar o horário",
+            "nunca muda o horário", "não cancela não", "não quero cancelar", "quero lavar o carro", "lavagem", "oi", "",
+        )
+    }
+}

@@ -3,6 +3,7 @@ package com.barberflow.app.agenda
 import com.barberflow.app.conversation.isBay
 import com.barberflow.app.conversation.readCar
 import com.barberflow.app.conversation.MAX_CAR_LABEL_LENGTH
+import com.barberflow.app.messaging.cutAtGrapheme
 import com.barberflow.app.conversation.CarSize
 import com.barberflow.app.conversation.CarReading
 import com.barberflow.app.conversation.cleanAddress
@@ -835,7 +836,7 @@ internal fun NovoAgendamentoScreen(
                         value = carLabel,
                         onValueChange = {
                             val before = (readCar(carLabel) as? CarReading.Known)?.car?.size?.code
-                            carLabel = it.replace('\n', ' ').take(MAX_CAR_LABEL_LENGTH)
+                            carLabel = cutAtGrapheme(it.replace('\n', ' '), MAX_CAR_LABEL_LENGTH)
                             val read = (readCar(carLabel) as? CarReading.Known)?.car?.size?.code
                             // O modelo marca o tamanho só quando muda: acrescentar a cor não desfaz a escolha do dono.
                             if (read != before) {

@@ -317,19 +317,19 @@ class BarbeariaPresentationTest {
         assertEquals(0, countFutureConfirmedAppointmentsForProfessional("p3", appointments, now))
 
         assertEquals(
-            "João tem 1 horário marcado. Ele continua valendo, mas não poderá ser remarcado enquanto estiver desativado. Desativar mesmo assim?",
-            deactivateWithFutureAppointmentsMessage("João", 1),
+            "1 carro já marcado continua na agenda, mas não poderá mudar de horário enquanto isso estiver fora.",
+            deactivateWithFutureAppointmentsMessage(1),
         )
         assertEquals(
-            "Corte tem 2 horários marcados. Eles continuam valendo, mas não poderão ser remarcados enquanto estiver desativado. Desativar mesmo assim?",
-            deactivateWithFutureAppointmentsMessage("Corte", 2),
+            "2 carros já marcados continuam na agenda, mas não poderão mudar de horário enquanto isso estiver fora.",
+            deactivateWithFutureAppointmentsMessage(2),
         )
         assertEquals(
-            "Serviço salvo. 1 horário já marcado continua com o preço antigo.",
+            "1 carro já marcado continua com o preço antigo.",
             servicePriceChangedWithFutureAppointmentsMessage(1),
         )
         assertEquals(
-            "Serviço salvo. Os 3 horários já marcados continuam com o preço antigo.",
+            "3 carros já marcados continuam com o preço antigo.",
             servicePriceChangedWithFutureAppointmentsMessage(3),
         )
     }

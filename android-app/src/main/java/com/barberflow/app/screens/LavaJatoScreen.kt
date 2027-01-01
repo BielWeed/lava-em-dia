@@ -57,10 +57,15 @@ import com.barberflow.app.TeamSchedulePanel
 import com.barberflow.app.barbearia.DUPLICATE_SERVICE_NAME_MESSAGE
 import com.barberflow.app.barbearia.formatPriceInput
 import com.barberflow.app.barbearia.formatPriceReais
+import com.barberflow.app.agenda.agendaNowEpochMs
+import com.barberflow.app.barbearia.countFutureConfirmedAppointmentsForService
+import com.barberflow.app.barbearia.countFutureFrozenPriceAppointmentsForService
+import com.barberflow.app.barbearia.deactivateWithFutureAppointmentsMessage
 import com.barberflow.app.barbearia.formatWorkingHoursSummary
 import com.barberflow.app.barbearia.normalizeCatalogName
 import com.barberflow.app.barbearia.parseDurationMinutes
 import com.barberflow.app.barbearia.parsePriceCents
+import com.barberflow.app.barbearia.servicePriceChangedWithFutureAppointmentsMessage
 import com.barberflow.app.conversation.CarSize
 import com.barberflow.app.conversation.bayId
 import com.barberflow.app.conversation.isBay
@@ -127,6 +132,21 @@ internal fun readSizeDrafts(drafts: List<SizeDraft>): Pair<List<SizePrice>, Stri
     return prices to if (prices.isEmpty()) "Preencha o preço de pelo menos um tamanho." else null
 }
 
+/** O que salvar [prices] em [name] faz com os carros já marcados; vazio = nada. Lista de preços vazia = tirar o serviço. */
+internal fun bookedCarsWarning(name: String, prices: List<SizePrice>, data: AppData, nowEpochMs: Long): String {
+    val rows = data.services.filter { it.active && it.name == name }
+    val (kept, leaving) = rows.partition { row -> prices.any { it.size.code == row.carSize } }
+    val stuck = leaving.sumOf { countFutureConfirmedAppointmentsForService(it.id, data.appointments, nowEpochMs) }
+    val oldPrice = kept.sumOf { row ->
+        val new = prices.first { it.size.code == row.carSize }.priceCents
+        if (new == row.priceCents) 0 else countFutureFrozenPriceAppointmentsForService(row.id, data.appointments, nowEpochMs, new)
+    }
+    return listOfNotNull(
+        deactivateWithFutureAppointmentsMessage(stuck).takeIf { stuck > 0 },
+        servicePriceChangedWithFutureAppointmentsMessage(oldPrice).takeIf { oldPrice > 0 },
+    ).joinToString("\n\n")
+}
+
 /** Aba Lava-jato: serviços e preços, quantos carros ao mesmo tempo, dias e horários, busca e entrega e ordem de chegada. */
 @Composable
 internal fun LavaJatoScreen(db: AppDatabase, data: AppData, host: ScreenHost, section: BarbeariaSection, sectionRequest: Int) {
@@ -142,10 +162,10 @@ internal fun LavaJatoScreen(db: AppDatabase, data: AppData, host: ScreenHost, se
     when {
         page == PAGE_HOURS -> HoursPage(db, data, host) { page = PAGE_MAIN }
         page == PAGE_ROUNDS -> BuscaEntregaPage(db, data, host) { page = PAGE_MAIN }
-        page == PAGE_NEW_WASH -> WashPage(db, host, cards, null) { page = PAGE_MAIN }
+        page == PAGE_NEW_WASH -> WashPage(db, data, host, cards, null) { page = PAGE_MAIN }
         page.startsWith(PAGE_WASH_PREFIX) -> {
             val card = cards.firstOrNull { it.name == page.removePrefix(PAGE_WASH_PREFIX) }
-            if (card != null) WashPage(db, host, cards, card) { page = PAGE_MAIN }
+            if (card != null) WashPage(db, data, host, cards, card) { page = PAGE_MAIN }
             else LaunchedEffect(page, data.servicesLoaded) { if (data.servicesLoaded) page = PAGE_MAIN }
         }
         else -> MainPage(db, data, host, cards) { page = it }
@@ -282,7 +302,7 @@ private fun HoursPage(db: AppDatabase, data: AppData, host: ScreenHost, back: ()
 }
 
 @Composable
-private fun WashPage(db: AppDatabase, host: ScreenHost, cards: List<WashCard>, card: WashCard?, back: () -> Unit) {
+private fun WashPage(db: AppDatabase, data: AppData, host: ScreenHost, cards: List<WashCard>, card: WashCard?, back: () -> Unit) {
     val firstName = rememberSaveable { card?.name.orEmpty() }
     val firstRows = rememberSaveable {
         ArrayList(
@@ -297,6 +317,16 @@ private fun WashPage(db: AppDatabase, host: ScreenHost, cards: List<WashCard>, c
     var error by rememberSaveable { mutableStateOf<String?>(null) }
     var asking by rememberSaveable { mutableStateOf(false) }
     var removing by rememberSaveable { mutableStateOf(false) }
+    var saving by rememberSaveable { mutableStateOf(false) }
+    val save: () -> Unit = {
+        val clean = sanitizeCatalogName(name)
+        val prices = readSizeDrafts(rows.chunked(2).map { SizeDraft(it[0], it[1]) }).first
+        host.execute {
+            finishDespiteRotation { PatioStore(db).saveWash(card?.name, clean, prices) }
+            updateScreenAfterSave { back() }
+            "Serviço salvo."
+        }
+    }
     val leave: () -> Unit = { if (name != firstName || rows != firstRows) { asking = true } else { back() } }
     fun edit(index: Int, value: String) {
         rows = ArrayList(rows).also { it[index] = value }
@@ -351,7 +381,7 @@ private fun WashPage(db: AppDatabase, host: ScreenHost, cards: List<WashCard>, c
                 Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive })
             }
             Button(
-                enabled = !host.busy,
+                enabled = !host.busy && data.appointmentsLoaded,
                 onClick = {
                     val clean = sanitizeCatalogName(name)
                     val (prices, problem) = readSizeDrafts(rows.chunked(2).map { SizeDraft(it[0], it[1]) })
@@ -362,18 +392,14 @@ private fun WashPage(db: AppDatabase, host: ScreenHost, cards: List<WashCard>, c
                         else -> problem
                     }
                     if (error == null) {
-                        host.execute {
-                            finishDespiteRotation { PatioStore(db).saveWash(card?.name, clean, prices) }
-                            updateScreenAfterSave { back() }
-                            "Serviço salvo."
-                        }
+                        if (card != null && bookedCarsWarning(card.name, prices, data, agendaNowEpochMs()).isNotEmpty()) saving = true else save()
                     }
                 },
                 shape = MaterialTheme.shapes.medium,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
             ) { Text("Salvar", style = MaterialTheme.typography.titleMedium) }
             if (card != null) {
-                TextButton(onClick = { removing = true }, enabled = !host.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                TextButton(onClick = { removing = true }, enabled = !host.busy && data.appointmentsLoaded, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                     Text("Tirar este serviço", color = MaterialTheme.colorScheme.error)
                 }
             }
@@ -381,11 +407,22 @@ private fun WashPage(db: AppDatabase, host: ScreenHost, cards: List<WashCard>, c
         }
     }
     if (asking) DiscardDialog(onStay = { asking = false }, onLeave = { asking = false; back() })
+    if (saving && card != null) {
+        val prices = readSizeDrafts(rows.chunked(2).map { SizeDraft(it[0], it[1]) }).first
+        AlertDialog(
+            onDismissRequest = { saving = false },
+            title = { Text("Salvar ${card.name}?") },
+            text = { Text(bookedCarsWarning(card.name, prices, data, agendaNowEpochMs()).ifEmpty { "Nenhum carro marcado é atingido." }) },
+            confirmButton = { TextButton(onClick = { saving = false; save() }) { Text("Salvar assim mesmo") } },
+            dismissButton = { TextButton(onClick = { saving = false }) { Text("Voltar") } },
+        )
+    }
     if (removing && card != null) {
+        val booked = bookedCarsWarning(card.name, emptyList(), data, agendaNowEpochMs())
         AlertDialog(
             onDismissRequest = { removing = false },
             title = { Text("Tirar ${card.name}?") },
-            text = { Text("O robô para de oferecer este serviço. Os carros já marcados continuam na agenda.") },
+            text = { Text("O robô para de oferecer este serviço." + if (booked.isEmpty()) "" else "\n\n$booked") },
             confirmButton = {
                 TextButton(onClick = {
                     removing = false

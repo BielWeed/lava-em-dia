@@ -1,5 +1,6 @@
 package com.barberflow.app.data
 
+import com.barberflow.app.conversation.CarSize
 import com.barberflow.app.agenda.SeenWarnings
 import android.content.Context
 import androidx.room.Room
@@ -288,6 +289,35 @@ class BuscaEntregaDataTest {
         } finally {
             from.close()
             to.close()
+        }
+    }
+
+    @Test fun `servico criado de novo com o mesmo nome volta a valer para os carros marcados`() = runBlocking {
+        val db = memory()
+        try {
+            seed(db)
+            val patio = PatioStore(db)
+            val prices = listOf(SizePrice(CarSize.HATCH, 7000, 60), SizePrice(CarSize.SUV, 9000, 60))
+            patio.saveWash(null, "Lavagem completa", prices)
+            val before = db.dao().activeServices().filter { it.name == "Lavagem completa" }.associate { it.carSize to it.id }
+            val store = BookingStore(db) { at(7) }
+            assertTrue(store.reserve(AppointmentEntity("a", "c", "vaga-1", before.getValue("HATCH"), at(9), at(10), "CONFIRMED", 7000)))
+            patio.removeWash("Lavagem completa")
+            assertFalse(store.reschedule("a", at(11), at(12)))
+
+            // Outro nome não pega o cadastro antigo; o mesmo nome, ainda que com outra caixa ou acento, pega.
+            patio.saveWash(null, "Lavagem simples", prices)
+            assertTrue(db.dao().activeServices().filter { it.name == "Lavagem simples" }.none { it.id in before.values })
+            patio.saveWash(null, "lavagem Completa", listOf(SizePrice(CarSize.HATCH, 7500, 50)))
+
+            val now = db.dao().activeServices().single { it.name == "lavagem Completa" }
+            assertEquals(before.getValue("HATCH"), now.id)
+            assertEquals(7500L to 50, now.priceCents to now.durationMinutes)
+            assertTrue(store.reschedule("a", at(13), at(14)))
+            assertEquals(7000L, db.dao().appointment("a")?.priceCents)
+            assertFalse(db.dao().service(before.getValue("SUV"))!!.active)
+        } finally {
+            db.close()
         }
     }
 }

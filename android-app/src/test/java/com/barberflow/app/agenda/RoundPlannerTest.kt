@@ -138,4 +138,9 @@ class RoundPlannerTest {
         assertNull(settings.problem())
         assertEquals(listOf("Centro", "Jardim América"), parseDistricts(" Centro, Jardim  América;centro\n"))
     }
+
+    @Test fun `bairro cortado no limite nao deixa meio emoji`() {
+        val name = "a".repeat(RoundSettings.MAX_DISTRICT_LENGTH - 1)
+        assertEquals(listOf(name), parseDistricts("$name\uD83D\uDE97"))
+    }
 }

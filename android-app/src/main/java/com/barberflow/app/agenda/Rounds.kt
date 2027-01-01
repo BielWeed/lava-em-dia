@@ -127,7 +127,7 @@ data class RoundSettings(
 /** "Centro, Jardim América" como o dono digita: separado por vírgula ou linha, sem repetir. */
 fun parseDistricts(text: String): List<String> =
     text.split(',', ';', '\n')
-        .map { it.replace(Regex("[*_~`\\s]+"), " ").trim().take(RoundSettings.MAX_DISTRICT_LENGTH).trim() }
+        .map { com.barberflow.app.messaging.cutAtGrapheme(it.replace(Regex("[*_~`\\s]+"), " ").trim(), RoundSettings.MAX_DISTRICT_LENGTH).trim() }
         .filter { it.isNotEmpty() }
         .distinctBy { it.lowercase(Locale.ROOT) }
         .take(RoundSettings.MAX_DISTRICTS)

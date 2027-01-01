@@ -1345,6 +1345,10 @@ internal fun RemarcarSheet(
             enabled = !host.busy,
             onDismiss = { if (!host.busy) pendingNewClientId = null },
             nowEpochMs = nowEpochMs,
+            car = appointment.car.takeIf { it.isNotBlank() }?.let { car ->
+                val size = com.barberflow.app.conversation.CarSize.entries.firstOrNull { it.code == service?.carSize }?.label
+                "$car (${listOfNotNull(size, com.barberflow.app.barbearia.formatPriceReais(effectivePriceCents(appointment, service))).joinToString(", ")})"
+            }.orEmpty(),
             onConfirm = confirmChangeClient@{
                 if (host.busy || executionState?.inFlight?.get() == true) return@confirmChangeClient
                 val apptId = appointment.id

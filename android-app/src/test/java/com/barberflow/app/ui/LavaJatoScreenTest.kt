@@ -343,4 +343,118 @@ class LavaJatoScreenTest : ShellHarness() {
         app.shows("Vamos preparar seu lava-jato", "Já tem um arquivo pronto do lava-jato?", "Escolher o arquivo", "Dias e horários")
         photo("primeira-vez")
     }
+
+    /** Três carros futuros (dois Hatch, um SUV), um que já passou e um cancelado, todos em "Lavagem completa". */
+    private fun booked() = runBlocking {
+        val rows = db.dao().activeServices().filter { it.name == "Lavagem completa" }
+        suspend fun book(id: String, size: String, start: String, end: String, bay: Int = 1, status: String = "CONFIRMED") {
+            val service = rows.first { it.carSize == size }
+            db.dao().insertAppointment(AppointmentEntity(id, "marcos", bayId(bay), service.id, at(start), at(end), status, service.priceCents, car = "HB20 branco"))
+        }
+        book("passou", "HATCH", "08:00", "09:00")
+        book("h1", "HATCH", "13:00", "14:00")
+        book("h2", "HATCH", "13:00", "14:00", bay = 2)
+        book("s1", "SUV", "15:00", "16:20")
+        book("fora", "HATCH", "16:30", "17:30", status = "CANCELLED")
+    }
+
+    @Test fun `tirar servico diz quantos carros marcados sao atingidos`() {
+        shop()
+        booked()
+        clockAt("12:00")
+        val app = launch(tab(MainTab.BARBEARIA))
+        app.click("Lavagem completa")
+        app.click("Tirar este serviço")
+        assertTrue(texts(app).toString(), texts(app).any { "3 carros já marcados" in it && "não poderão mudar de horário" in it })
+        photo("tirar-servico")
+        app.click("Tirar")
+        eventually(setOf("Lavagem simples")) { db.dao().activeServices().map { it.name }.toSet() }
+    }
+
+    @Test fun `tirar servico sem carro marcado nao fala de carro preso`() {
+        shop()
+        clockAt("12:00")
+        val app = launch(tab(MainTab.BARBEARIA))
+        app.click("Lavagem completa")
+        app.click("Tirar este serviço")
+        app.shows("Tirar Lavagem completa?")
+        assertTrue(texts(app).none { "mudar de horário" in it })
+    }
+
+    @Test fun `apagar o preco de um tamanho com carro marcado pergunta antes`() {
+        shop()
+        booked()
+        clockAt("12:00")
+        val app = launch(tab(MainTab.BARBEARIA))
+        app.click("Lavagem completa")
+        app.type("Preço de SUV", "")
+        app.click("Salvar")
+        assertTrue(texts(app).toString(), texts(app).any { "1 carro já marcado" in it && "não poderá mudar de horário" in it })
+        assertTrue("nada pode ser salvo antes da resposta", runBlocking { db.dao().activeServices() }.any { it.carSize == "SUV" })
+        app.click("Salvar assim mesmo")
+        eventually(false) { db.dao().activeServices().any { it.carSize == "SUV" } }
+    }
+
+    @Test fun `mudar o preco com carro marcado avisa que fica o preco antigo`() {
+        shop()
+        booked()
+        clockAt("12:00")
+        val app = launch(tab(MainTab.BARBEARIA))
+        app.click("Lavagem completa")
+        app.type("Preço de Hatch", "75")
+        app.click("Salvar")
+        assertTrue(texts(app).toString(), texts(app).any { "2 carros já marcados" in it && "preço antigo" in it })
+        photo("mudar-preco")
+        app.click("Voltar")
+        assertEquals(7000L, runBlocking { db.dao().activeServices() }.first { it.name == "Lavagem completa" && it.carSize == "HATCH" }.priceCents)
+        app.click("Salvar")
+        app.click("Salvar assim mesmo")
+        eventually(7500L) { db.dao().activeServices().first { it.name == "Lavagem completa" && it.carSize == "HATCH" }.priceCents }
+        assertEquals(7000L, runBlocking { db.dao().appointment("h1") }?.priceCents)
+    }
+
+    @Test fun `salvar sem atingir carro marcado nao pergunta`() {
+        shop()
+        booked()
+        clockAt("12:00")
+        val app = launch(tab(MainTab.BARBEARIA))
+        app.click("Lavagem completa")
+        app.type("Preço de Moto", "45")
+        app.click("Salvar")
+        eventually(4500L) { db.dao().activeServices().first { it.carSize == "MOTO" }.priceCents }
+    }
+
+    @Test fun `trocar o cliente do horario cita o carro antes de passar`() {
+        shop()
+        clockAt("12:00")
+        runBlocking {
+            val suv = db.dao().activeServices().first { it.carSize == "SUV" }
+            db.dao().insertAppointment(AppointmentEntity("s1", "marcos", bayId(1), suv.id, at("15:00"), at("16:20"), "CONFIRMED", 9000, car = "HB20 branco"))
+        }
+        val app = launch(tab(MainTab.AGENDA))
+        app.node { n -> n.config.contains(SemanticsActions.OnClick) && n.walk().any { c -> c.config.getOrNull(SemanticsProperties.Text).orEmpty().any { "HB20 branco" in it.text } } }
+            .config[SemanticsActions.OnClick].action!!.invoke()
+        settle()
+        app.click("Trocar cliente")
+        app.click("Ana")
+        assertTrue(texts(app).toString(), texts(app).any { "O carro continua HB20 branco (SUV, R$ 90)" in it && "cancele este horário e marque de novo" in it })
+        photo("trocar-cliente")
+        app.click("Passar horário")
+        eventually("ana" to "HB20 branco") { db.dao().appointment("s1")!!.let { it.clientId to it.car } }
+    }
+
+    @Test fun `emoji na ponta do nome do carro nao estraga a copia de seguranca`() {
+        shop()
+        clockAt("07:30")
+        val app = launch(AppNavigationState(Destination.NovoAgendamento(date = day.toString()), MainTab.AGENDA))
+        app.click("Marcos")
+        app.type("Modelo e cor", "HB20 branco com adesivo azul \uD83D\uDE97")
+        app.node { it.config.contains(SemanticsActions.OnClick) && it.walk().any { c -> c.config.getOrNull(SemanticsProperties.Text).orEmpty().any { t -> t.text.startsWith("Lavagem completa") } } }
+            .config[SemanticsActions.OnClick].action!!.invoke()
+        settle()
+        app.click("09:00")
+        app.click("Confirmar agendamento")
+        eventually("HB20 branco com adesivo azul") { db.dao().lastAppointmentWithCar("marcos")?.car?.trim() }
+        assertTrue("HB20 branco com adesivo azul" in runBlocking { com.barberflow.app.LocalDataTransfer(db).exportJson() })
+    }
 }

@@ -144,6 +144,10 @@ internal fun safeGraphemeEnd(text: String, maxChars: Int): Int {
     return cut.coerceIn(0, text.length)
 }
 
+/** Limita o que está sendo digitado. Meio emoji guardado no banco faria a cópia de segurança falhar sempre. */
+internal fun cutAtGrapheme(text: String, maxChars: Int): String =
+    if (text.length <= maxChars) text else text.substring(0, safeGraphemeEnd(text, maxChars))
+
 /**
  * Corta um rótulo de exibição para no máximo [maxChars] unidades UTF-16 sem partir grafemas (pares substitutos,
  * ZWJ, bandeiras, tom de pele ou marcas combinantes), removendo espaço ou ZWJ solto que sobrar na ponta cortada.

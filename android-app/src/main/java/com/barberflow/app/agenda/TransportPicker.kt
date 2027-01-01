@@ -18,6 +18,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.barberflow.app.conversation.MAX_ADDRESS_LENGTH
+import com.barberflow.app.messaging.cutAtGrapheme
 
 /**
  * "Como o carro vem e volta": o tipo, os horários de busca e de entrega que servem e, quando [address] não é nulo, o endereço.
@@ -62,7 +63,7 @@ internal fun TransportSection(
             if (address != null) {
                 OutlinedTextField(
                     value = address,
-                    onValueChange = { onAddressChange(it.replace('\n', ' ').take(MAX_ADDRESS_LENGTH)) },
+                    onValueChange = { onAddressChange(cutAtGrapheme(it.replace('\n', ' '), MAX_ADDRESS_LENGTH)) },
                     readOnly = !enabled,
                     label = { Text("Endereço") },
                     maxLines = 3,

@@ -94,13 +94,17 @@ internal fun formatChangeClientConfirmMessage(
     currentClientName: String,
     newClientName: String,
     nowEpochMs: Long = startsAtEpochMs,
+    /** "HB20 branco (Hatch, R$ 70)": o carro não muda junto com o cliente. Vazio = marcação sem carro. */
+    car: String = "",
 ): String {
     val startZoned = Instant.ofEpochMilli(startsAtEpochMs).atZone(zone)
     val todayYear = Instant.ofEpochMilli(nowEpochMs).atZone(zone).year
     val dateFormatter = if (startZoned.year == todayYear) CHANGE_CLIENT_DAY_MONTH_FORMATTER else DATE_BR_FORMATTER
     val dayMonth = startZoned.toLocalDate().format(dateFormatter)
     val time = startZoned.toLocalTime().format(TIME_FORMATTER)
-    return "Passar o horário de $dayMonth às $time de $currentClientName para $newClientName?"
+    val question = "Passar o horário de $dayMonth às $time de $currentClientName para $newClientName?"
+    return if (car.isEmpty()) question
+    else "$question\n\nO carro continua $car. Se for outro carro, cancele este horário e marque de novo."
 }
 
 internal fun formatChangeClientSuccessMessage(
@@ -515,6 +519,7 @@ internal fun TrocarClienteConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     nowEpochMs: Long = startsAtEpochMs,
+    car: String = "",
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -527,6 +532,7 @@ internal fun TrocarClienteConfirmDialog(
                     currentClientName = currentClientName,
                     newClientName = newClientName,
                     nowEpochMs = nowEpochMs,
+                    car = car,
                 ),
                 modifier = Modifier.verticalScroll(rememberScrollState()),
             )

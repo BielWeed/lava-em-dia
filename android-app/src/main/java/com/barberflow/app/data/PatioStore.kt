@@ -53,11 +53,13 @@ class PatioStore(private val db: AppDatabase) {
      * (as marcações antigas continuam apontando para ele) e volta com o mesmo id se o preço for preenchido de novo. Serviço retirado
      * e criado outra vez com o mesmo nome também volta com os mesmos ids: os carros já marcados podem mudar de horário de novo.
      */
-    suspend fun saveWash(previousName: String?, name: String, prices: List<SizePrice>) = db.withTransaction {
+    suspend fun saveWash(previousName: String?, name: String, prices: List<SizePrice>, nowEpochMs: Long = System.currentTimeMillis()) = db.withTransaction {
         require(name.isNotBlank() && prices.isNotEmpty() && prices.map { it.size }.distinct().size == prices.size)
         val dao = db.dao()
         val existing = dao.allServices()
-        val rows = if (previousName == null) existing.filter { !it.active && normalizeCatalogName(it.name) == normalizeCatalogName(name) }
+        // Se foi retirado mais de uma vez, vale o cadastro que ainda tem carro marcado.
+        val booked = if (previousName == null) dao.futureConfirmedAppointmentsWithPrefix(BAY_ID_PREFIX, nowEpochMs).groupingBy { it.serviceId }.eachCount() else emptyMap()
+        val rows = if (previousName == null) existing.filter { !it.active && normalizeCatalogName(it.name) == normalizeCatalogName(name) }.sortedByDescending { booked[it.id] ?: 0 }
         else existing.filter { it.name == previousName }.sortedByDescending { it.active }
         if (previousName != null && rows.isEmpty()) error("Serviço não encontrado.")
         val used = mutableSetOf<String>()

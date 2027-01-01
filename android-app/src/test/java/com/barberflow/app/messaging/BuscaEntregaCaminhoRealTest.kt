@@ -221,4 +221,9 @@ class BuscaEntregaCaminhoRealTest {
         say("Rua A, 10", "1", "menu", "1", "hb20 branco", "lavagem completa", "2")
         has(receive(event("1"), event("na verdade sexta")), "Qual dia pode ser?")
     }
+
+    @Test fun `bairro com nome de dia logo depois da rua entra no endereco`() = runBlocking {
+        untilAddress()
+        has(receive(event("Rua das Flores, 123"), event("Bairro Dom Almir")), "Rua das Flores, 123, Bairro Dom Almir")
+    }
 }

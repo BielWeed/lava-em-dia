@@ -131,4 +131,16 @@ class RoundTalkTest {
         listOf("eu busco o carro", "podem entregar mais cedo").forEach { assertFalse(it, completesAddress(it, shown = false)) }
         listOf("apto 302 segunda torre", "em frente à escola", "próximo ao mercado").forEach { assertTrue(it, completesAddress(it, shown = true)) }
     }
+
+    @Test fun `bairro com nome de dia ou de hora continua no endereco`() {
+        listOf("Bairro Dom Almir", "bairro Dom Bosco", "bairro Quinta do Sol", "ao lado da padaria Boa Tarde").forEach {
+            assertTrue(it, completesAddress(it, shown = false))
+            assertTrue(it, completesAddress(it, shown = true))
+        }
+        assertTrue(completesAddress("Dom Almir", shown = false))
+        listOf("pode ser no próximo sábado", "próximo domingo cedo", "perto do meio dia", "perto das 5 da tarde", "pode ser mais perto do meio dia").forEach {
+            assertFalse(it, completesAddress(it, shown = true))
+            assertFalse(it, completesAddress(it, shown = false))
+        }
+    }
 }

@@ -320,4 +320,17 @@ class BuscaEntregaDataTest {
             db.close()
         }
     }
+
+    @Test fun `com dois cadastros retirados iguais volta o que tem carro marcado`() = runBlocking {
+        val db = memory()
+        try {
+            seed(db)
+            listOf("x1", "x2", "x3").forEach { db.dao().saveService(ServiceEntity(it, "Cera", 60, 9000, active = false, carSize = "HATCH")) }
+            db.dao().insertAppointment(AppointmentEntity("a", "c", "vaga-1", "x2", at(9), at(10), "CONFIRMED", 9000))
+            PatioStore(db).saveWash(null, "Cera", listOf(SizePrice(CarSize.HATCH, 9000, 60)))
+            assertEquals("x2", db.dao().activeServices().single { it.name == "Cera" }.id)
+        } finally {
+            db.close()
+        }
+    }
 }

@@ -407,7 +407,7 @@ private fun WashPage(db: AppDatabase, data: AppData, host: ScreenHost, cards: Li
         }
     }
     if (asking) DiscardDialog(onStay = { asking = false }, onLeave = { asking = false; back() })
-    if (saving && card != null) {
+    if (saving && card != null && data.appointmentsLoaded) {
         val prices = readSizeDrafts(rows.chunked(2).map { SizeDraft(it[0], it[1]) }).first
         AlertDialog(
             onDismissRequest = { saving = false },
@@ -417,7 +417,7 @@ private fun WashPage(db: AppDatabase, data: AppData, host: ScreenHost, cards: Li
             dismissButton = { TextButton(onClick = { saving = false }) { Text("Voltar") } },
         )
     }
-    if (removing && card != null) {
+    if (removing && card != null && data.appointmentsLoaded) {
         val booked = bookedCarsWarning(card.name, emptyList(), data, agendaNowEpochMs())
         AlertDialog(
             onDismissRequest = { removing = false },

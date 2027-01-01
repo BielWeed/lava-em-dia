@@ -422,7 +422,8 @@ class RoundsConversationTest {
     @Test fun `proximo sabado com o resumo na tela troca o dia`() = runBlocking {
         listOf("pode ser no próximo sábado", "próximo sábado", "na verdade é no próximo sábado").forEach { wish ->
             upTo("menu", "1", "hb20 branco", "lavagem completa", "2", "1")
-            if (db.dao().conversation("chat")?.step == "TRANSPORT") say("Rua das Flores, 123, Centro")
+            say("Rua das Flores, 123, Centro")
+            assertEquals("REVIEW", db.dao().conversation("chat-client")?.step)
             val reply = say(wish)
             has(reply, "Qual dia pode ser?")
             hasNot(reply, wish)

@@ -237,11 +237,12 @@ private val COMPLEMENT_WORDS = setOf(
 )
 /** Também completam, mas servem para outras coisas: "no próximo sábado", "achei um mais perto de casa". */
 private val NEARBY_WORDS = setOf("lado", "frente", "esquina", "perto", "proximo", "atras", "referencia", "bairro")
-private val STARTS_NEARBY = Regex("(e |fica )?(ao lado d|do lado d|em frente|na frente d|perto d|proximo a|proximo d|atras d|na esquina|esquina|bairro |ponto de referencia|referencia).*")
+private val STARTS_NEARBY = Regex("(e |fica )?(ao lado d|do lado d|em frente|na frente d|perto d[aeo]s? |proximo (a|ao|d[aeo]s?) |atras d|na esquina|esquina|bairro |ponto de referencia|referencia).*")
 private val TIME_WORDS = setOf("tarde", "manha", "noite", "meio", "cedo", "hora", "horas")
 /** Palavras que mudam o pedido em vez de completar o endereço. */
 private val CHANGE_WORDS = setOf("quero", "muda", "mudar", "horario", "cancelar", "cancela", "confirmar", "desisto", "desisti")
-private val NOT_ADDRESS = CHANGE_WORDS + DAY_WORDS + setOf(
+/** Sem as abreviações: "Dom Almir" e "Dom Pedro" são bairros. "Sex" e "dom" sozinhos já foram lidos como dia antes daqui. */
+private val NOT_ADDRESS = CHANGE_WORDS + DAY_WORDS.filter { it.length > 3 } + setOf(
     "nao", "hora", "dia", "outro", "outra", "verdade", "so", "busca", "entrega", "retiro", "levo", "busco", "buscar", "buscam", "entregar", "entregam",
     "podem", "cedo",
 )
@@ -255,8 +256,12 @@ internal fun completesAddress(text: String, shown: Boolean): Boolean {
     if ('?' in text || text.length > MAX_ADDRESS_LENGTH || isClearYes(text) || smallTalk(text) != null || isNotAnAddress(text)) return false
     if (words.any { it in COMPLEMENT_WORDS }) return words.none { it in CHANGE_WORDS } && !(shown && startsLikeStreet(text))
     if (words.any { it in NEARBY_WORDS }) {
-        if (words.any { it in CHANGE_WORDS || it in DAY_WORDS || it in TIME_WORDS }) return false
-        return !shown || STARTS_NEARBY.matches(words.joinToString(" ")) && !startsLikeStreet(text)
+        if (words.any { it in CHANGE_WORDS }) return false
+        val isPlace = STARTS_NEARBY.matches(words.joinToString(" "))
+        // "Bairro Dom Almir" e "ao lado da padaria Boa Tarde" são lugares; "perto do meio dia" é hora.
+        val isCertain = isPlace && words.take(2).none { it == "perto" || it == "proximo" }
+        if (!isCertain && words.any { it in DAY_WORDS || it in TIME_WORDS }) return false
+        return !shown || isPlace && !startsLikeStreet(text)
     }
     if (shown) return false
     if (hasLetterOrDigit(text) && text.none(Char::isLetter)) return (menuOptionNumber(text) ?: 0) >= 10

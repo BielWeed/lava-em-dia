@@ -216,15 +216,22 @@ private fun joinPlates(plainText: String): String = SPLIT_PLATE.replace(plainTex
     if (isPlate) "$label$letters$numbers" else found.value
 }
 
-private val HOW_MANY = setOf("dois", "duas", "tres", "2", "3")
+private val HOW_MANY = setOf("dois", "duas", "tres")
+/** O 3 de "Mazda 3" e "BMW série 3" é do nome: algarismo só conta carros no começo da frase ou depois destas palavras. */
+private val BEFORE_HOW_MANY = setOf("tenho", "quero", "lavar", "lava", "sao", "com", "os", "as", "meus", "minhas", "pra", "para")
+private val ANOTHER_CAR = setOf("e", "um", "uma", "meu", "minha", "outro", "outra", "mais", "com")
 
 /**
  * "Corolla e moto", "Hilux e um hatch", "duas Hilux": mais de um veículo na frase. "Onix preto sedan" é um só: entre o modelo e o
- * tamanho só há cor, marca ou ano. O "e" não serve de sinal, porque "é" sem acento também vira "e".
+ * tamanho não há "e", "um" ou "minha". "Onix é sedan" cai junto, porque "é" sem acento vira "e": na dúvida, pergunta.
  */
 private fun moreThanOne(parts: List<Piece>): Boolean {
     fun isCar(piece: Piece) = piece.model != null || piece.size != null
-    if (parts.zipWithNext().any { (before, after) -> before.word in HOW_MANY && before.model == null && isCar(after) }) return true
+    val several = parts.indices.any { at ->
+        val counts = parts[at].word in HOW_MANY || parts[at].word in setOf("2", "3") && (at == 0 || parts[at - 1].word in BEFORE_HOW_MANY)
+        counts && parts[at].model == null && parts.getOrNull(at + 1)?.let(::isCar) == true
+    }
+    if (several) return true
     val model = parts.indexOfFirst { it.model != null }
     val size = parts.indexOfFirst { it.size != null }
     if (model < 0 || size < 0) return false
@@ -232,7 +239,7 @@ private fun moreThanOne(parts: List<Piece>): Boolean {
     val said = parts[size].size
     if ((usual == CarSize.MOTO) != (said == CarSize.MOTO)) return true
     if (usual == null || usual == said) return false
-    return parts.subList(minOf(model, size) + 1, maxOf(model, size)).any { it.word !in COLORS && it.word !in BRANDS && !it.isNumber }
+    return parts.subList(minOf(model, size) + 1, maxOf(model, size)).any { it.word in ANOTHER_CAR }
 }
 
 /** O texto diz o modelo, e não só o tamanho? */

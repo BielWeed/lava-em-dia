@@ -113,4 +113,22 @@ class RoundTalkTest {
         assertEquals(Transport.PICKUP, readTransport("só a busca mesmo", both))
         assertEquals(Transport.DELIVERY, readTransport("só a entrega", both))
     }
+
+    @Test fun `nao precisa buscar de quem pediu as duas viagens nao tira a entrega`() {
+        assertEquals(RoundChange.TRIPS, roundChange("não precisa buscar", Transport.BOTH, both))
+        assertEquals(RoundChange.OWN, roundChange("não precisa buscar", Transport.PICKUP, both))
+        assertEquals(RoundChange.OWN, roundChange("na verdade eu levo", Transport.BOTH, both))
+    }
+
+    @Test fun `so quero buscar nao diz quem faz a viagem`() {
+        listOf("só quero buscar", "só quero entregar").forEach { assertEquals(it, null, readTransport(it, both)) }
+    }
+
+    @Test fun `dia e preco nao viram endereco`() {
+        listOf("próximo sábado", "não, na sexta", "no próximo domingo").forEach { assertEquals(it, RoundChange.DAY, roundChange(it, Transport.BOTH, both)) }
+        assertTrue(isNotAnAddress("é R$ 15 a busca?"))
+        assertFalse(isNotAnAddress("R 15 de Novembro, 200"))
+        listOf("eu busco o carro", "podem entregar mais cedo").forEach { assertFalse(it, completesAddress(it, shown = false)) }
+        listOf("apto 302 segunda torre", "em frente à escola", "próximo ao mercado").forEach { assertTrue(it, completesAddress(it, shown = true)) }
+    }
 }

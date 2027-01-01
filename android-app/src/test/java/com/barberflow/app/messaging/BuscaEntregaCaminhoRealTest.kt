@@ -208,4 +208,17 @@ class BuscaEntregaCaminhoRealTest {
         assertEquals("HUMAN", db.dao().conversation(chat)!!.step)
         assertTrue("respondeu ${fake.sent.size - before} vezes", fake.sent.size - before <= 5)
     }
+
+    @Test fun `proximo sabado logo depois do endereco nao e colado nele`() = runBlocking {
+        untilAddress()
+        val reply = receive(event("Rua das Flores, 123, Centro"), event("pode ser no próximo sábado"))
+        has(reply, "Qual dia pode ser?")
+        assertFalse(reply, "próximo" in reply.orEmpty())
+    }
+
+    @Test fun `outro dia antes de a pergunta do mesmo endereco sair volta aos dias`() = runBlocking {
+        untilAddress()
+        say("Rua A, 10", "1", "menu", "1", "hb20 branco", "lavagem completa", "2")
+        has(receive(event("1"), event("na verdade sexta")), "Qual dia pode ser?")
+    }
 }

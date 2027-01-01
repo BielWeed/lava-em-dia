@@ -90,11 +90,10 @@ private val SAYS_BOTH = setOf(
 )
 private val SAYS_PICKUP = setOf(
     "voces buscam", "buscam", "podem buscar", "voces podem buscar", "venham buscar", "vem buscar", "podem vir buscar", "voces buscam eu retiro",
-    "voces buscam e eu retiro", "so voces buscam", "voces so buscam", "so busca", "so buscar",
+    "voces buscam e eu retiro", "so voces buscam", "voces so buscam", "so busca",
 )
 private val SAYS_DELIVERY = setOf(
     "voces entregam", "entregam", "podem entregar", "voces podem entregar", "eu levo voces entregam", "eu levo e voces entregam", "voces so entregam", "so entrega",
-    "so entregar",
 )
 private val SAYS_OWN = setOf(
     "eu levo", "levo", "levo eu", "eu levo e retiro", "eu levo e eu retiro", "eu levo e busco", "eu levo e eu busco", "eu levo eu retiro", "nao precisa",
@@ -188,7 +187,8 @@ private val CLOCK = Regex("\\b\\d{1,2}(:\\d{2}|\\s*(horas?|hrs?|hs?)(\\d{2})?\\b
  */
 internal fun isNotAnAddress(text: String): Boolean {
     if (text.any(Char::isDigit)) {
-        if (spoken(text).any { it in STREET_WORDS }) return false
+        // O "R" de "R$ 15" não é "rua".
+        if (spoken(text.replace("R$", " ", ignoreCase = true)).any { it in STREET_WORDS }) return false
         return '?' in text && hasStreet(text) || CLOCK.containsMatchIn(text) && CLOCK.replace(text, " ").none(Char::isDigit)
     }
     return '?' in text || isClearYes(text) || isPlainNo(text) || smallTalk(text) != null || isAppointmentCommand(text) || spoken(text).any { it in OFF_TOPIC }
@@ -205,7 +205,7 @@ internal enum class RoundChange {
 
 private val TRIP_WORDS = setOf("busca", "buscar", "buscam", "busquem", "entrega", "entregar", "entregam", "entreguem", "levo", "levar", "deixo", "trago", "leva", "traz")
 private val DAY_WORDS = WEEKDAY_WORDS.keys + setOf("hoje", "amanha")
-private val DAY_CHANGE_WORDS = DAY_WORDS + DAY_FILLER + setOf("verdade", "e", "melhor", "alias", "so", "mudar", "muda", "trocar", "troca", "proxima", "que", "vem", "prefiro")
+private val DAY_CHANGE_WORDS = DAY_WORDS + DAY_FILLER + setOf("verdade", "e", "melhor", "alias", "so", "mudar", "muda", "trocar", "troca", "proxima", "proximo", "que", "vem", "prefiro", "nao")
 
 /** "Na verdade eu levo", "só a busca mesmo", "é na sexta": mudança do pedido, só quando a frase inteira é isso. */
 internal fun roundChange(text: String, kind: Transport, settings: RoundSettings): RoundChange? {
@@ -216,6 +216,8 @@ internal fun roundChange(text: String, kind: Transport, settings: RoundSettings)
     val wanted = readTransport(text, settings)
     return when {
         // Quem já leva o carro e quer só a entrega não está desistindo dela ao dizer "eu levo".
+        // "Não precisa buscar" de quem pediu as duas viagens não fala da entrega: pergunta de novo.
+        wanted == Transport.OWN && kind == Transport.BOTH && "nao" in words && "buscar" in words -> RoundChange.TRIPS
         wanted == Transport.OWN -> if (kind.pickup) RoundChange.OWN else null
         wanted != null -> RoundChange.TRIPS.takeIf { wanted != kind }
         else -> RoundChange.TRIPS.takeIf { words.size <= 8 && "nao" in words && words.any { it in REFUSABLE } && words.any { it in REFUSING } }
@@ -231,13 +233,17 @@ private val REFUSING = setOf("quero", "precisa", "preciso", "mais")
 
 /** Palavras que só completam um endereço. */
 private val COMPLEMENT_WORDS = setOf(
-    "apto", "ap", "apt", "apartamento", "bloco", "portao", "porteiro", "portaria", "interfone", "campainha", "lado", "frente", "esquina", "perto", "proximo",
-    "fundos", "andar", "torre", "sobrado", "predio", "atras", "referencia", "bairro",
+    "apto", "ap", "apt", "apartamento", "bloco", "portao", "porteiro", "portaria", "interfone", "campainha", "fundos", "andar", "torre", "sobrado", "predio",
 )
+/** Também completam, mas servem para outras coisas: "no próximo sábado", "achei um mais perto de casa". */
+private val NEARBY_WORDS = setOf("lado", "frente", "esquina", "perto", "proximo", "atras", "referencia", "bairro")
+private val STARTS_NEARBY = Regex("(e |fica )?(ao lado d|do lado d|em frente|na frente d|perto d|proximo a|proximo d|atras d|na esquina|esquina|bairro |ponto de referencia|referencia).*")
+private val TIME_WORDS = setOf("tarde", "manha", "noite", "meio", "cedo", "hora", "horas")
 /** Palavras que mudam o pedido em vez de completar o endereço. */
 private val CHANGE_WORDS = setOf("quero", "muda", "mudar", "horario", "cancelar", "cancela", "confirmar", "desisto", "desisti")
 private val NOT_ADDRESS = CHANGE_WORDS + DAY_WORDS + setOf(
-    "nao", "hora", "dia", "outro", "outra", "verdade", "so", "busca", "entrega", "retiro", "levo",
+    "nao", "hora", "dia", "outro", "outra", "verdade", "so", "busca", "entrega", "retiro", "levo", "busco", "buscar", "buscam", "entregar", "entregam",
+    "podem", "cedo",
 )
 
 /**
@@ -248,6 +254,10 @@ internal fun completesAddress(text: String, shown: Boolean): Boolean {
     val words = spoken(text)
     if ('?' in text || text.length > MAX_ADDRESS_LENGTH || isClearYes(text) || smallTalk(text) != null || isNotAnAddress(text)) return false
     if (words.any { it in COMPLEMENT_WORDS }) return words.none { it in CHANGE_WORDS } && !(shown && startsLikeStreet(text))
+    if (words.any { it in NEARBY_WORDS }) {
+        if (words.any { it in CHANGE_WORDS || it in DAY_WORDS || it in TIME_WORDS }) return false
+        return !shown || STARTS_NEARBY.matches(words.joinToString(" ")) && !startsLikeStreet(text)
+    }
     if (shown) return false
     if (hasLetterOrDigit(text) && text.none(Char::isLetter)) return (menuOptionNumber(text) ?: 0) >= 10
     return words.size <= 8 && text.any(Char::isLetter) && words.none { it in NOT_ADDRESS }

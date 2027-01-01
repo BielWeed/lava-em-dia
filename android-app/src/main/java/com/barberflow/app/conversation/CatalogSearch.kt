@@ -53,9 +53,14 @@ private val BOOKING_WORDS = setOf(
     "horario", "hora", "horas", "lavagem", "agendamento", "marcacao", "marcado", "marcada", "marquei", "dia", "data", "hoje", "amanha", "manha", "tarde",
     "segunda", "terca", "quarta", "quinta", "sexta", "sabado", "domingo",
 )
-private val ONLY_ASKING = setOf("quero", "queria", "preciso", "gostaria", "de", "eu", "por", "favor")
-private val CANNOT_COME = Regex(" nao (vou|vai|posso|consigo|poderei|conseguirei)( mais)?( (poder|conseguir|dar))?( mais)? (ir|dar|comparecer|levar|aparecer|poder|conseguir)\\b")
+private val ONLY_ASKING = setOf(
+    "quero", "queria", "preciso", "gostaria", "de", "eu", "por", "favor", "tem", "como", "posso", "da", "pra", "para", "mais", "cedo",
+)
+private val CANNOT_COME = Regex(" nao (vou|vai|posso|consigo|poderei|conseguirei)( mais)?( (poder|conseguir|dar))?( mais)? (ir|dar|comparecer|levar|aparecer|poder|conseguir)\\b| nao (vou|posso|consigo)( mais| hoje| amanha)+$")
 private val WILL_NOT_MOVE = Regex(" nao( \\w+)? (${(MOVES_BOOKING + MAY_MOVE_BOOKING).joinToString("|")})\\b")
+
+/** "Não vou poder levar", "não vou mais": falta ao horário, sem dizer se quer mudar ou cancelar. */
+internal fun cannotCome(text: String): Boolean = CANNOT_COME.containsMatchIn(" " + writtenWords(text).joinToString(" "))
 
 /**
  * "Quero mudar o horário da minha lavagem", "não vou poder ir": quem já tem horário fala dele. Frase de qualquer tamanho; quem
@@ -64,7 +69,7 @@ private val WILL_NOT_MOVE = Regex(" nao( \\w+)? (${(MOVES_BOOKING + MAY_MOVE_BOO
 internal fun asksToChangeBooking(text: String): Boolean {
     val words = writtenWords(text)
     val said = " " + words.joinToString(" ")
-    if (CANNOT_COME.containsMatchIn(said)) return true
+    if (cannotCome(text)) return true
     if (WILL_NOT_MOVE.containsMatchIn(said)) return false
     if (words.any { it in MOVES_BOOKING }) return true
     return words.any { it in MAY_MOVE_BOOKING } &&

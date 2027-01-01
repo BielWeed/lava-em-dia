@@ -418,4 +418,36 @@ class RoundsConversationTest {
         has(say("Paulo", "novo"), "1️⃣ *Marcar lavagem*")
         assertEquals("Paulo", db.dao().client("novo")!!.name)
     }
+
+    @Test fun `proximo sabado com o resumo na tela troca o dia`() = runBlocking {
+        listOf("pode ser no próximo sábado", "próximo sábado", "na verdade é no próximo sábado").forEach { wish ->
+            upTo("menu", "1", "hb20 branco", "lavagem completa", "2", "1")
+            if (db.dao().conversation("chat")?.step == "TRANSPORT") say("Rua das Flores, 123, Centro")
+            val reply = say(wish)
+            has(reply, "Qual dia pode ser?")
+            hasNot(reply, wish)
+        }
+    }
+
+    @Test fun `perto de outra coisa com o resumo na tela nao entra no endereco`() = runBlocking {
+        askedAddress()
+        say("Rua das Flores, 123, Centro")
+        listOf("pode ser mais perto do meio dia", "achei um mais perto de casa").forEach { hasNot(say(it), it) }
+        has(say("ao lado da padaria"), "Rua das Flores, 123, Centro, ao lado da padaria")
+    }
+
+    @Test fun `quem ja marcou e nao pode levar recebe resposta sobre a busca`() = runBlocking {
+        upTo("oi", "1", "hb20 branco", "lavagem completa", "1", "2", "1", "sim")
+        listOf("não vou poder levar, vocês buscam?", "não posso levar, tem leva e traz?").forEach {
+            has(upTo("menu", it), "Sim! Buscamos entre", "Você já tem horário marcado", "2️⃣ *Ver, mudar ou cancelar*", "3️⃣ *Falar com o lava-jato*")
+        }
+        has(upTo("menu", "não vou poder ir"), "1️⃣ Lavagem completa, HB20 branco")
+    }
+
+    @Test fun `logo depois de confirmar outras formas de mudar abrem os horarios`() = runBlocking {
+        listOf("não vou mais", "não vou hoje", "não posso mais", "tem como mudar?", "posso mudar?", "tem como trocar pra mais cedo?").forEach {
+            assertTrue(it, asksToChangeBooking(it))
+        }
+        listOf("tem como parcelar?", "posso pagar no pix?", "não vou querer cera").forEach { assertFalse(it, asksToChangeBooking(it)) }
+    }
 }

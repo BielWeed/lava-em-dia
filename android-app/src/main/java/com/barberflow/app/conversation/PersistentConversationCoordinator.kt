@@ -927,7 +927,7 @@ class PersistentConversationCoordinator(
                     ADDRESS_NUMBER_MENU, ADDRESS_DISTRICT_MENU ->
                         reached || (hasLetterOrDigit(text) && !isNotAnAddress(text)) || changesRounds(current, text) != null
                     TRANSPORT_MENU -> reached && (menu.choice(text) != null || menu.isBackChoice(text) || readTransport(text, rounds()) != null)
-                    else -> changesRounds(current, text) == RoundChange.OWN || reached && (
+                    else -> changesRounds(current, text).let { it == RoundChange.OWN || it != null && menu.kind in ADDRESS_MENUS } || reached && (
                         menu.choice(text) != null || menu.isBackChoice(text) ||
                             (zone != null && menu.kind == ROUND_DATE_MENU && menu.writtenDay(text, Instant.ofEpochMilli(now).atZone(zone).toLocalDate()) != null)
                         )
@@ -2347,6 +2347,8 @@ class PersistentConversationCoordinator(
     private suspend fun movesOwnBooking(current: Session, snapshot: MenuSnapshot?, text: String, clientId: String, now: Long): Boolean {
         val open = current.step == Step.COMPLETE || current.step == Step.START ||
             (current.step == Step.SERVICE && snapshot?.kind in setOf(null, "MAIN", WALK_IN_MENU, CARS_MENU, "SERVICES"))
+        // "Não vou poder levar, vocês buscam?": a resposta da busca já oferece a lista e o lava-jato.
+        if (cannotCome(text) && asksAboutRounds(text) && offersRounds()) return false
         return open && asksToChangeBooking(text) && usesBays() &&
             (db.dao().upcoming(clientId, now).isNotEmpty() || deliveryStillToCome(clientId, now) != null)
     }

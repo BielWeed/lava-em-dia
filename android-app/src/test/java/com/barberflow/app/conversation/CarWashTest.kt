@@ -141,4 +141,9 @@ class CarWashTest {
         listOf("demora?", "demora", "dá pra esperar?", "deixa pra lá", "um momento", "tá pronto?", "tem estacionamento?").forEach { assertEquals(it, CarReading.Unclear, readCar(it)) }
         assertEquals("HB20", known("lava hb20?").label)
     }
+
+    @Test fun `numero do modelo e versao nao contam como outro carro`() {
+        listOf("onix premier sedan", "hb20 comfort sedan", "mazda 3 sedan", "bmw serie 3 sedan").forEach { assertEquals(it, CarSize.SEDAN, known(it).size) }
+        listOf("tenho 2 hilux", "quero lavar 2 hilux", "hilux e hatch").forEach { assertEquals(it, CarReading.Unclear, readCar(it)) }
+    }
 }

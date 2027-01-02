@@ -1023,8 +1023,9 @@ class UpdateRuntimeTest {
             downloadCalls.incrementAndGet()
             dir.mkdirs()
             val partFile = File(dir, "${target.versionCode}.apk.part").apply { writeBytes(apkBytes) }
-            partCreated.countDown()
+            // O teste lê a marca assim que o sinal sai: ela vem antes.
             partExistedBeforeMove.set(partFile.exists())
+            partCreated.countDown()
             if (!partFile.exists()) {
                 throw UpdateDownloadException(UpdateDownloadFailure.STORAGE_ERROR, "part deleted during download")
             }

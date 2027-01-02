@@ -101,4 +101,12 @@ class PedidoDeMudancaTest {
             )
         }
     }
+
+    @Test fun `o destino dito como se fala tambem e hora`() {
+        for (text in listOf(
+            "quero mudar pra 4 da tarde", "muda pra 9 da manhã", "mudar minha lavagem pra 4 da tarde", "passar minha lavagem pra 4 da tarde", "pode mudar pra 10 e meia?",
+            "mudar minha lavagem pro meio dia", "mudar minha lavagem pro meio-dia", "mudar das 2 da tarde pra 4 da tarde", "trocar 2 da tarde por 4 da tarde",
+        )) opens(washes, text)
+        staysOut(washes + "Troca de óleo", "muda pra 2", "troca para o 3", "muda pra 2 de óleo", "trocar os 2 pneus pra 4 da tarde", "trocar o óleo pra 4 da tarde", "muda pra 2 e 3")
+    }
 }

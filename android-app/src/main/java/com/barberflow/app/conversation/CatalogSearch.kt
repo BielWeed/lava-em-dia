@@ -63,6 +63,7 @@ private val TRIP_HEADS = setOf("busca", "entrega", "retirada")
 /** "A lavagem marcada", "a lavagem que marquei": a que já existe, não uma nova. */
 private val ALREADY_BOOKED = setOf("marcada", "marquei", "agendada", "agendei")
 private val CAR_HEADS = setOf("carro", "veiculo", "moto")
+private val DAY_PARTS = setOf("manha", "tarde", "noite")
 private val SHOP_HOURS = setOf("funcionamento", "feriado")
 private val TO = setOf("para", "pra", "pro", "pras", "pros")
 private val INSTEAD_OF = setOf("por", "pelo", "pela", "pelos", "pelas")
@@ -162,8 +163,11 @@ private fun isTime(words: List<String>, at: Int): Boolean {
 private fun saysWhen(words: List<String>): Boolean {
     val at = (1 until words.size).firstOrNull { words[it] !in SMALL_WORDS } ?: return false
     val word = words[at]
-    if (!word[0].isDigit()) return word in WHEN_WORDS
     val next = words.getOrNull(at + 1).orEmpty()
+    if (!word[0].isDigit()) return word in WHEN_WORDS || word == "meio" && next == "dia"
+    // "4 da tarde", "10 e meia": hora dita por extenso. "2 de óleo" não.
+    val after = words.getOrNull(at + 2)
+    if (next in setOf("da", "de") && after in DAY_PARTS || next == "e" && after == "meia") return true
     return !word.all(Char::isDigit) || words[at - 1] in setOf("as", "pras") || next in HOUR_UNITS || next.firstOrNull()?.isDigit() == true
 }
 

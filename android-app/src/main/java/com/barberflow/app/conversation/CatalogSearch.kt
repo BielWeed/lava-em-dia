@@ -65,7 +65,7 @@ private val ALREADY_BOOKED = setOf("marcada", "marquei", "agendada", "agendei")
 private val CAR_HEADS = setOf("carro", "veiculo", "moto")
 private val SHOP_HOURS = setOf("funcionamento", "feriado")
 private val TO = setOf("para", "pra", "pro", "pras", "pros")
-private val INSTEAD_OF = setOf("por", "pelo", "pela")
+private val INSTEAD_OF = setOf("por", "pelo", "pela", "pelos", "pelas")
 private val SMALL_WORDS = setOf("o", "a", "os", "as", "ao", "um", "uma", "de", "do", "da", "das", "dos", "outro", "outra", "proximo", "proxima", "mais", "essa", "esse", "esta", "este")
 /** O que pode vir entre o verbo e a coisa: "muda pra mim por favor a minha lavagem". */
 private val BEFORE_SUBJECT = SMALL_WORDS + MINE + TO + setOf("mim", "por", "favor", "so", "somente", "apenas", "ai", "nosso", "nossa", "aquele", "aquela")
@@ -111,8 +111,13 @@ private fun changesTime(words: List<String>, at: Int, services: List<String>): B
         rest[i] in TO && next != "mim" || rest[i] in INSTEAD_OF && next != "favor"
     } ?: rest.size
     val subject = rest.take(turn)
-    val toAnotherTime = rest.getOrNull(turn) in TO && saysWhen(rest.drop(turn)) && search(rest.drop(turn + 1))?.straight != true
-    val start = subject.indexOfFirst { it !in BEFORE_SUBJECT }
+    // "Quinta por sexta" troca o dia; "a lavagem por completa" e "o carro por hoje" não: com "por", o dia ou a hora de antes tem de ser dito.
+    val turns = rest.getOrNull(turn) in TO || rest.getOrNull(turn) in INSTEAD_OF && subject.indices.any { isTime(subject, it) }
+    val toAnotherTime = turns && saysWhen(rest.drop(turn)) && search(rest.drop(turn + 1))?.straight != true
+    val first = subject.indexOfFirst { it !in BEFORE_SUBJECT }
+    // "Trocar 2 palhetas": o número conta as peças, não é a hora.
+    val counted = first in 0 until subject.lastIndex && subject[first].all(Char::isDigit) && !isTime(subject, first)
+    val start = if (counted) first + 1 else first
     // Serviço que já tem o verbo no nome: "troca de óleo", "trocar a palheta".
     val sameVerb = services.map(::writtenWords).mapNotNull { name ->
         name.indexOfFirst { it in CHANGE_VERBS || it in PASS_VERBS }.takeIf { it >= 0 && name[it].take(4) == verb.take(4) }?.let { name.drop(it + 1) }
@@ -129,22 +134,31 @@ private fun changesTime(words: List<String>, at: Int, services: List<String>): B
     if (head in BOOKING_WORDS) return subject.none { it in SHOP_HOURS }
     if (sameVerb.any { name -> name.any { it.length > 2 && it.removeSuffix("s") == head.removeSuffix("s") } }) return false
     // "De quinta pra sexta", "das 10h para as 11h": de um dia ou hora para outro.
-    if (toAnotherTime && (head in WHEN_WORDS || head[0].isDigit())) return true
+    if (toAnotherTime && isTime(subject, start)) return true
     val item = subject.drop(start)
     if (head in TRIP_HEADS) return toAnotherTime || turn == rest.size
     if (head in WASH_HEADS) {
         return toAnotherTime || turn == rest.size &&
             (mine || item.any { it in WHEN_WORDS || it in ALREADY_BOOKED } || readCar(item.drop(1).joinToString(" ")) is CarReading.Known)
     }
-    val isCar = head in CAR_HEADS || readCar(item.joinToString(" ")) is CarReading.Known
+    val isCar = head in CAR_HEADS || counted && head.removeSuffix("s") in CAR_HEADS || readCar(item.joinToString(" ")) is CarReading.Known
     if (isCar) return toAnotherTime && "de" !in before
     // "Trocar meu pneu" é a peça, mesmo com "Pretinho nos pneus" no catálogo: trocar só muda o horário com outro dia ou hora.
-    if (!toAnotherTime && (turn < rest.size || !mine || verb.startsWith("troc") || verb == "troque")) return false
+    val swaps = verb.startsWith("tro")
+    if (counted && swaps || !toAnotherTime && (turn < rest.size || !mine || swaps)) return false
     return services.any { name -> head.length > 2 && head in writtenWords(name) } ||
         !search(item.takeWhile { it !in SERVICE_ENDS })?.ids.isNullOrEmpty()
 }
 
-/** [words] começa em "para": o destino é um dia ou uma hora? Número sozinho não é: na tela, "muda pra 2" é a opção 2. */
+/** A palavra em [at] é um dia ou uma hora? "10h", "15:30", "2 da tarde" e um número sozinho são; "2 palhetas" e "4 pneus" contam coisas. */
+private fun isTime(words: List<String>, at: Int): Boolean {
+    val word = words[at]
+    if (!word[0].isDigit()) return word in WHEN_WORDS
+    val next = words.getOrNull(at + 1) ?: return true
+    return !word.all(Char::isDigit) || next[0].isDigit() || next == "e" || next in HOUR_UNITS || next in SMALL_WORDS || next in WHEN_WORDS
+}
+
+/** [words] começa em "para" ou "por": o destino é um dia ou uma hora? Número sozinho não é: na tela, "muda pra 2" é a opção 2. */
 private fun saysWhen(words: List<String>): Boolean {
     val at = (1 until words.size).firstOrNull { words[it] !in SMALL_WORDS } ?: return false
     val word = words[at]

@@ -75,4 +75,30 @@ class PedidoDeMudancaTest {
         staysOut(shop, "quero trocar meu óleo", "quero trocar meu pneu", "quero trocar meu farol", "troca meu óleo por favor")
         opens(shop, "trocar meu polimento pra sexta", "quero mudar minha higienização")
     }
+
+    @Test fun `trocar um dia ou uma hora por outro e mudanca`() {
+        opens(
+            washes, "trocar quinta por sexta", "quero trocar quinta por sexta", "posso trocar a quinta pela sexta?", "trocar 10h por 11h", "trocar as 10h pelas 11h",
+            "trocar minha lavagem de quinta por sexta", "trocar hoje por amanhã", "trocar as 10 horas por 15:30", "mudar 10 e meia pra 11h",
+            "mudar 2 da tarde pra 16h", "trocar 15/10 por 16/10", "mudar 15:30 pra 16:30",
+        )
+        staysOut(
+            washes, "trocar a lavagem de sexta pela completa", "trocar o carro por uma moto", "trocar de carro por hoje", "trocar o óleo por sexta",
+            "trocar a simples pela completa",
+        )
+    }
+
+    @Test fun `quantidade de pecas nao e hora`() {
+        val shop = washes + listOf("Óleo e filtro", "Pretinho nos pneus", "Polimento de farol")
+        for (services in listOf(washes, withSwaps, shop)) {
+            staysOut(
+                services, "trocar 2 palhetas pra sexta", "quero trocar as 2 palhetas pra amanhã", "trocar os 4 pneus pra amanhã", "trocar 4 pneus pra sexta às 10h",
+                "trocar 2 palhetas por sexta", "trocar 2 palhetas",
+            )
+            opens(
+                services, "mudar 2 lavagens pra sexta", "trocar as 2 lavagens pra sexta", "mudar os 2 carros pra sexta", "mudar 2 higienizações pra sexta",
+                "trocar 10 pra 11h",
+            )
+        }
+    }
 }
